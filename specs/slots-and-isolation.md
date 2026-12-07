@@ -108,7 +108,8 @@ checks, containers cost memory on a laptop, and phone simulators cannot run in o
     slot stops it.
 -   Something a check starts that is not one of its processes, such as a simulator a system service
     runs, is stopped only by the check itself. A check ended before it can clean up, such as an agent
-    check that is cancelled, leaves it running.
+    check that is cancelled, leaves it running. Setup has each slot keep one such device and reset it
+    at the start of a run, so what is left behind is at most one per slot, never one per run.
 -   verifique isolates ports and the database servers it is told about. Other shared things, such as
     cache and queue names, uploads, temporary folders and scheduled jobs, are isolated only if the
     project points their settings at slot values. The setup guide asks the setup agent to find them.

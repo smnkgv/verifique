@@ -198,6 +198,11 @@ Whatever runs outside the stack must reach the slot the way the project's own te
 `doctor` proves only the stack, so prove it with a real check. A check that is cancelled or runs out
 of time is asked to stop and, on macOS and Linux, gets 30 seconds before it is ended: in that time
 it must stop whatever only it can reach, such as a simulator, which runs under a system service.
+A device the checks make, such as a simulator, belongs to the slot: give each slot its own, named
+after its slot number (`$VERIFIQUE_SLOT`), make it only when that slot has none, and reset it at
+the start of a run instead of deleting it at the end. A check ended before it cleans up then leaves
+at most one per slot, where making a new one each run leaves another every time, each taking
+gigabytes of disk.
 
 If a check needs the queue started with an option it lacks, such as a resource, ask the user to add
 it to `{NAME} service install`, along with the options the queue already has, and wait for them to
