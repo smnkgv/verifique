@@ -62,7 +62,7 @@ for (const [look, { file, wallpaper, shadow }] of Object.entries(LOOKS)) {
         };
     }, sample);
     await page.goto(PAGE.href);
-    await page.waitForFunction(() => document.getElementById("panel").innerText.includes("Running at once"));
+    await page.waitForFunction(() => document.getElementById("panel").innerText.includes("Slots"));
     const height = await page.evaluate(
         ({ strip, wallpaper, shadow, WIDTH, BAR, PANEL_TOP, PANEL_LEFT, BOTTOM }) => {
             const panel = document.getElementById("panel");
