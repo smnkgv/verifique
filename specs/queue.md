@@ -106,9 +106,9 @@ disk first and makes checks wait rather than letting them fail.
 23. A small separate app puts a tick in the macOS menu bar, the Windows notification area or a
     Linux tray. Clicking it opens the panel on the desktop in front of the user, over a full-screen
     window too, listing what needs you, what is running, what is queued and the recent verdicts with
-    their proof.
+    their proof. Its count is of busy slots, not of jobs, because one check can take several.
 24. From the panel, a person can view a job's proof, hand a branch back, run a queued job next,
-    change how many copies run at once and update verifique (see [updates](updates.md)).
+    change how many slots there are and update verifique (see [updates](updates.md)).
 25. The tick is amber with the number of checks left while they run, green for five minutes after
     the last one passes, and red with a count when something needs you. A stack that is up is not a
     check left, so it leaves the tick as it would be without it. It keeps up with the queue within a

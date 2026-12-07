@@ -78,13 +78,20 @@ await show({ running: [{ ...running(1, "x", 4), repo: "C:\\src\\shop" }] });
 assert.match(await text(), /shop · testing · manual/);
 assert.doesNotMatch(await text(), /src/);
 
-// How many copies run at once, and what each is for, in words anyone reads the same way.
+// How many slots are busy, and what each is for, in words anyone reads the same way.
 await show({ slots: 3, running: [running(1, "shop", 4), { ...running(2, "api", 5), check: "stack" }] });
 const counts = await text();
-assert.match(counts, /2 of 3 running/);
+assert.match(counts, /2 of 3 slots busy/);
 assert.match(counts, /shop · testing · manual/);
 assert.match(counts, /api · kept running for you/);
-assert.match(counts, /Running at once/);
+assert.match(counts, /Slots/);
+
+// A check that takes two slots fills two, and is still one row: the count is of slots, not checks.
+await show({ slots: 2, running: [{ ...running(1, "web", 4), slots: [4, 5] }], queued: [job(2, "web"), job(3, "web")] });
+const wide = await text();
+assert.match(wide, /2 of 2 slots busy, 2 queued/);
+assert.match(wide, /slots 4, 5/);
+assert.doesNotMatch(wide, /running,/);
 
 // Something that needs you says what and why.
 const needs = [{ repo: "/src/api", branch: "fix", check: "tests", failures: 3, reason: "x" }];

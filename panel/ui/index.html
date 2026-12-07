@@ -341,7 +341,7 @@ function span(seconds) {
 }
 
 function running(job) {
-    const slot = `slot ${job.slots.join(", ")}`;
+    const slot = `${job.slots.length > 1 ? "slots" : "slot"} ${job.slots.join(", ")}`;
     if (job.hold_until) return `${slot} · ${span(job.hold_until - Date.now() / 1000)} left`;
     return job.started_at ? `${slot} · ${span(since(job.started_at))}` : slot;
 }
@@ -357,8 +357,9 @@ function needsLine(item) {
 }
 
 function main(s) {
+    // Slots, not jobs: one check can take several, and a header that said "running" counted it twice.
     const busy = new Set(s.running.flatMap((job) => job.slots)).size;
-    let html = `<header><h1>verifique</h1><span class="count">${busy} of ${s.slots} running, ${s.queued.length} queued</span><button class="pin" data-pin aria-label="${pinned ? "Unpin panel" : "Pin panel"}" aria-pressed="${pinned}" title="${pinned ? "Unpin" : "Keep on screen"}">${PIN_ICON}</button></header>`;
+    let html = `<header><h1>verifique</h1><span class="count">${busy} of ${s.slots} slots busy, ${s.queued.length} queued</span><button class="pin" data-pin aria-label="${pinned ? "Unpin panel" : "Pin panel"}" aria-pressed="${pinned}" title="${pinned ? "Unpin" : "Keep on screen"}">${PIN_ICON}</button></header>`;
     if (!s.server) html += `<section class="needs"><h2>The queue isn't running</h2><p>Checks wait until it starts. Run: verifique service install</p></section>`;
     if (s.paused) html += `<section class="quiet">Paused while verifique doctor runs.</section>`;
     if (s.low_disk) html += `<section class="needs"><h2>Disk nearly full</h2><p>${esc(s.low_disk)}</p></section>`;
@@ -383,7 +384,7 @@ function main(s) {
         html += `<section><h2>Recent</h2>${recent.map((job) => `<button class="row" data-proof="${job.id}"><span>${esc(label(job))}</span><span class="${tone(job.status)}">${esc(WORDS[job.status] ?? job.status)}</span></button>`).join("")}</section>`;
     }
     if (!s.running.length && !s.queued.length && !recent.length) html += `<section class="quiet">Nothing in the queue yet.</section>`;
-    html += `<section class="slots"><span>Running at once</span><div class="stepper"><button data-slots="${s.slots - 1}" aria-label="Fewer" ${s.slots <= 1 ? "disabled" : ""}>−</button><span>${s.slots}</span><button data-slots="${s.slots + 1}" aria-label="More" ${s.slots >= MAX_SLOTS ? "disabled" : ""}>+</button></div></section>`;
+    html += `<section class="slots"><span>Slots</span><div class="stepper"><button data-slots="${s.slots - 1}" aria-label="Fewer" ${s.slots <= 1 ? "disabled" : ""}>−</button><span>${s.slots}</span><button data-slots="${s.slots + 1}" aria-label="More" ${s.slots >= MAX_SLOTS ? "disabled" : ""}>+</button></div></section>`;
     if (lastError) html += `<section class="needs"><p>${esc(lastError)}</p></section>`;
     html += updateView(s);
     html += `<footer><button data-logs>Open logs</button><button data-quit>Quit panel</button></footer>`;

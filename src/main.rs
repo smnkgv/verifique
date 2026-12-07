@@ -545,10 +545,10 @@ fn wait(id: i64) -> Result<ExitCode> {
 
 fn slot_list(job: &Job) -> String {
     let slots: Vec<String> = job.slots.iter().map(u32::to_string).collect();
-    if slots.is_empty() {
-        "-".to_string()
-    } else {
-        slots.join(",")
+    match slots.len() {
+        0 => "slot -".to_string(),
+        1 => format!("slot {}", slots[0]),
+        _ => format!("slots {}", slots.join(",")),
     }
 }
 
@@ -592,7 +592,8 @@ fn status(as_json: bool) -> Result<ExitCode> {
         println!("paused: `{} doctor` is running, and checks start again when it ends\n", paths::NAME);
     }
     let busy: std::collections::BTreeSet<u32> = running.iter().flat_map(|job| job.slots.iter().copied()).collect();
-    println!("{} of {slots} running, {} queued", busy.len(), queued.len());
+    // Slots, not jobs: one check can take several, so "running" would count it more than once.
+    println!("{} of {slots} slots busy, {} queued", busy.len(), queued.len());
     let line = |job: &Job| {
         format!(
             "  #{}  {}  {}  {}",
@@ -605,7 +606,7 @@ fn status(as_json: bool) -> Result<ExitCode> {
     if !running.is_empty() {
         println!("\nrunning");
         for job in &running {
-            println!("{}  slot {}", line(job), slot_list(job));
+            println!("{}  {}", line(job), slot_list(job));
         }
     }
     if !queued.is_empty() {
