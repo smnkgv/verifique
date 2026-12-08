@@ -5,6 +5,8 @@ One file at the repository root tells verifique how to start your app and which 
 `verifique doctor` checks it by starting two copies side by side. This page lists every setting.
 
 ```yaml
+setup: 2 # the revision of the setup guide this file follows
+
 services:
     postgres: { url: postgres://postgres:postgres@127.0.0.1:5432 }
     redis: {}
@@ -45,6 +47,10 @@ checks:
             What a newcomer would need to know.
 ```
 
+`setup` names the revision of the setup guide the file follows, which the guide writes. When a newer
+verifique asks setup for more, `submit` says so, and `verifique init` gives your agent the guide to
+bring the project up to date with. A file without it follows revision 1.
+
 Commands are POSIX `sh` on every OS: the system `sh` on macOS and Linux, and Git for Windows' `sh` on
 Windows. Write paths in them with forward slashes, which all three understand.
 
@@ -73,4 +79,5 @@ How a check reports:
     counts.
 
 Anything limited, such as a simulator, goes in `needs` and is declared on the machine with
-`--resource simulator=1`.
+`--resource simulator=1`. `verifique service env` shows the options the queue runs with, to install it
+again with one more.

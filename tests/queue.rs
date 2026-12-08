@@ -632,6 +632,36 @@ fn output_piped_into_a_reader_that_stops_early_ends_quietly() {
     assert_eq!(String::from_utf8_lossy(&out.stderr), "");
 }
 
+/// The setup revision a new project starts on, as the guide gives it.
+fn current_setup(world: &World) -> String {
+    let unconnected = world.root.join("unconnected");
+    fs::create_dir_all(&unconnected).unwrap();
+    git(&unconnected, &["init", "-q"]);
+    let guide = String::from_utf8_lossy(&world.run_in(&unconnected, &["init"]).stdout).into_owned();
+    assert!(guide.starts_with("# Connect this project"), "{guide}");
+    let line = guide.lines().find_map(|line| line.strip_prefix("setup: ")).expect("the guide's file names its revision");
+    line.split_whitespace().next().unwrap().to_string()
+}
+
+#[test]
+fn a_project_connected_by_an_earlier_guide_hears_of_it_on_submit() {
+    let world = World::new();
+    let submit = || world.run(&["submit", "--check", "suite", "--request", "Add the button", "--brief", "pass"]);
+    let earlier = submit();
+    assert!(earlier.status.success(), "{}", String::from_utf8_lossy(&earlier.stderr));
+    let said = String::from_utf8_lossy(&earlier.stderr);
+    assert!(said.contains("follows setup revision 1") && said.contains("verifique init"), "{said}");
+
+    let revision = current_setup(&world);
+    let file = world.repo.join("verifique.yaml");
+    let yaml = fs::read_to_string(&file).unwrap();
+    fs::write(&file, format!("setup: {revision}\n{yaml}")).unwrap();
+    commit(&world.repo, "set up again");
+    let current = submit();
+    assert!(current.status.success(), "{}", String::from_utf8_lossy(&current.stderr));
+    assert!(!String::from_utf8_lossy(&current.stderr).contains("setup revision"));
+}
+
 #[test]
 fn checks_wait_for_disk_after_idle_slots_are_cleared() {
     let mut world = World::new();

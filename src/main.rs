@@ -294,6 +294,14 @@ fn warn_if_no_server(store: &Store) {
     }
 }
 
+/// Agents read what a submission prints, so a project connected by an earlier guide hears there that
+/// setup now asks for more.
+fn warn_if_setup_behind(config: &Config) {
+    if let Some(note) = init::behind(config.setup_revision()) {
+        eprintln!("{note}");
+    }
+}
+
 fn submit(check: Option<String>, request: String, brief: String, headed: bool, args: Vec<String>) -> Result<ExitCode> {
     let cwd = std::env::current_dir()?;
     let config = Config::load(&git::worktree_root(&cwd)?)?;
@@ -341,6 +349,7 @@ fn submit(check: Option<String>, request: String, brief: String, headed: bool, a
         eprintln!("uncommitted work captured as {}", &snapshot.tree[..9]);
     }
     warn_if_no_server(&store);
+    warn_if_setup_behind(&config);
     Ok(ExitCode::SUCCESS)
 }
 

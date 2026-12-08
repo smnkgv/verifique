@@ -151,6 +151,9 @@ pub struct Check {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
+    /// The revision of the setup guide the file follows.
+    #[serde(default)]
+    pub setup: Option<u32>,
     #[serde(default)]
     pub base: Option<String>,
     #[serde(default)]
@@ -185,6 +188,11 @@ pub struct Plan {
 }
 
 impl Config {
+    /// The revision of the setup guide the file follows, which is the first for a file that names none.
+    pub fn setup_revision(&self) -> u32 {
+        self.setup.unwrap_or(crate::init::UNRECORDED)
+    }
+
     pub fn load(root: &Path) -> Result<Self> {
         let path = root.join(CONFIG_FILE);
         let raw = fs::read_to_string(&path).with_context(|| format!("no {CONFIG_FILE} in {}", root.display()))?;
@@ -369,6 +377,12 @@ mod tests {
         let config: Config = serde_yaml_ng::from_str(yaml)?;
         config.validate()?;
         Ok(config)
+    }
+
+    #[test]
+    fn a_file_names_the_setup_revision_it_follows() {
+        assert_eq!(parse("setup: 2\nchecks: { tests: { run: x } }").unwrap().setup_revision(), 2);
+        assert_eq!(parse("checks: { tests: { run: x } }").unwrap().setup_revision(), crate::init::UNRECORDED);
     }
 
     #[test]

@@ -16,6 +16,7 @@ use crate::notify::Notifier;
 use crate::paths;
 use crate::platform::{self, alive};
 use crate::scheduler::{pick, unavailable, Candidate};
+use crate::service;
 use crate::store::{Job, Store};
 use crate::updates;
 use crate::worker::{self, Finished, Outcome};
@@ -29,6 +30,9 @@ pub const KEY_PAUSED_BY: &str = "paused_by";
 pub const KEY_LOW_DISK: &str = "low_disk";
 /// The PATH every step runs with, so `doctor` can prove stacks with the same tools.
 pub const KEY_PATH: &str = "server_path";
+/// The options the queue started with, as `service install` takes them, so that someone adding one
+/// can install it again with the rest unchanged.
+pub const KEY_OPTIONS: &str = "server_options";
 
 /// A heartbeat older than this means the server is gone, however it ended.
 pub const HEARTBEAT_LIMIT: u64 = 15;
@@ -300,6 +304,9 @@ pub fn serve(options: Options) -> Result<()> {
     store.set(KEY_SLOTS, &options.slots.to_string())?;
     store.set(KEY_FIRST_SLOT, &options.first_slot.to_string())?;
     store.set(KEY_PATH, &std::env::var("PATH").unwrap_or_default())?;
+    let resources: Vec<String> = options.resources.iter().map(|(name, count)| format!("{name}={count}")).collect();
+    let started_with = service::Install { slots: options.slots, first_slot: options.first_slot, min_free_gb: options.min_free_gb, resources };
+    store.set(KEY_OPTIONS, &service::options(&started_with).join(" "))?;
     updates::queue_started(&store)?;
 
     let (done_tx, done_rx) = mpsc::channel();

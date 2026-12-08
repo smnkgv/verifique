@@ -1,5 +1,22 @@
 use crate::paths::{CONFIG_FILE, NAME};
 
+/// The setup guide's revision, which a project's `setup` names. Raise it whenever the guide asks
+/// setup for something that a project connected by an earlier one would lack.
+pub const SETUP: u32 = 2;
+
+/// The revision a file that names none follows: it was written before revisions were recorded.
+pub const UNRECORDED: u32 = 1;
+
+/// One line for the agents of a project connected by an earlier revision of the guide, or none.
+pub fn behind(revision: u32) -> Option<String> {
+    (revision < SETUP).then(|| {
+        format!(
+            "note: {CONFIG_FILE} follows setup revision {revision}, and the setup guide is now revision \
+             {SETUP}. Tell the user, who can have an agent run `{NAME} init` to bring the project up to date."
+        )
+    })
+}
+
 /// The wording for a project's agent instructions. `init` only ever proposes it: some projects
 /// require a person to approve changes to those files.
 pub fn rules() -> String {
@@ -73,6 +90,7 @@ uses, which a Dockerfile or deploy config usually shows, not a generic `start` s
 only work one way, and a warning at startup can mean a page will fail later.
 
 ```yaml
+setup: {SETUP}                        # the revision of this guide the file follows
 services:                       # servers that are already running
     postgres: {{ url: postgres://postgres:postgres@127.0.0.1:5432 }}
     redis: {{}}
@@ -123,6 +141,11 @@ checks:
         notes: |
             What a newcomer would need to know to reach the app.
 ```
+
+`setup` tells {NAME} which revision of this guide the file follows, so that it can tell the
+project's agents when setup asks for more. Keep it as it is above. If the project already has a
+{CONFIG_FILE}, bring it up to date with this guide: keep whatever still holds, add what it lacks, above
+all a check for anything step 2 lists that has none, and prove only the checks you add or change.
 
 Every command is POSIX `sh`, on every OS: on Windows, {NAME} runs it with the `sh` that comes with
 Git for Windows. Write paths with forward slashes, and keep commands to what `sh` and the project's
@@ -204,9 +227,9 @@ the start of a run instead of deleting it at the end. A check ended before it cl
 at most one per slot, where making a new one each run leaves another every time, each taking
 gigabytes of disk.
 
-If a check needs the queue started with an option it lacks, such as a resource, ask the user to add
-it to `{NAME} service install`, along with the options the queue already has, and wait for them to
-say it's done. Never leave a check out to avoid asking.
+If a check needs the queue started with an option it lacks, such as a resource, ask the user to run
+`{NAME} service install` with the options `{NAME} service env` shows the queue runs with, and the
+new one, and wait for them to say it's done. Never leave a check out to avoid asking.
 
 ## 5. Only if the app hardcodes something
 
@@ -246,4 +269,22 @@ project keeps on the same subject, so that no two contradict.
 "#,
         rules = rules()
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_project_starts_on_the_current_revision() {
+        assert!(guide().contains(&format!("\nsetup: {SETUP} ")));
+    }
+
+    #[test]
+    fn only_a_project_on_an_earlier_revision_hears_of_it() {
+        assert_eq!(behind(SETUP), None);
+        let note = behind(UNRECORDED).unwrap();
+        assert!(note.contains("Tell the user") && note.contains("init"), "{note}");
+        assert!(!note.contains('\n'), "one line: {note}");
+    }
 }

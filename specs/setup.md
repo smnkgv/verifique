@@ -1,10 +1,10 @@
 ---
 status: active
-last-reviewed: 2026-11-16
+last-reviewed: 2026-12-08
 owner: Hlib Semeniuk
 confidence: best-effort
 related: [stacks, checks, databases, queue, safety, slots-and-isolation, platforms, add-ons]
-glossary_terms: [Doctor, Rules, Stack, Check, Slot, Database server, .env, Ready path, Setup step]
+glossary_terms: [Doctor, Rules, Stack, Check, Slot, Database server, .env, Ready path, Setup step, Setup revision, Resource]
 ---
 
 # Setup: install, `init` and `doctor`
@@ -29,6 +29,13 @@ wiring, not the product, and every test beyond those holds the machine for nothi
 A file that looks right proves nothing. `doctor` starts two copies side by side and checks that each
 really used its own databases, which catches the most common mistake: an app that ignores its
 settings and still goes to the database in `.env`.
+
+A project connected by an earlier guide keeps working, so nothing in it shows that setup has since
+asked for more, such as a check for its phone apps. Its agents follow the rules that setup wrote,
+which go on sending that work outside the queue. So the project's file names the revision of the
+guide it follows, and a submission, which the project's agents read, says when the guide has moved
+on. The user decides when to bring the project up to date,
+because it takes an agent's time and changes the project's own instructions.
 
 verifique proposes the rules for the project's agents and never writes them. Some projects require a
 person to approve changes to their agent instructions, and nothing should force an agent to use the
@@ -60,7 +67,8 @@ queue behind the user's back.
     3. List everything two copies of the app would collide over (ports, databases, cache and queue
        names, uploads, temporary folders, scheduled jobs) and the exact settings the app reads for
        each.
-    4. Write `verifique.yaml`, keeping it short. Run the app as a production build, with the exact
+    4. Write `verifique.yaml`, keeping it short and starting with the setup revision it follows.
+       Run the app as a production build, with the exact
        start command production uses. Point every setting that names a port, a database or a shared
        resource at the slot's values. Set the time zone and anything else production sets that
        changes behaviour. Point cloud credentials in the home folder at nothing unless a check needs
@@ -79,7 +87,9 @@ queue behind the user's back.
        simulator, when it is told to stop. A device the checks make is the slot's own: one per
        slot, named after it, made only when the slot has none, and reset at the start of a run
        rather than deleted at its end, so a check ended before it cleans up leaves none extra. If
-       a check needs the queue started with an option it lacks, ask the user to add it and wait.
+       a check needs the queue started with an option it lacks, ask the user to install the queue
+       again with the options it runs with, which `verifique service env` shows, and the new one,
+       and wait.
     5. Only if the app hardcodes a value, make small edits so it reads the value from the
        environment, keeping today's value as the default, on a branch shown to the user. Anything
        larger is for the user to decide.
@@ -117,37 +127,52 @@ queue behind the user's back.
         new branch to get round it.
     -   Call work done only on a pass for its final content.
 
+### Keeping a project up to date
+
+10. `setup` in `verifique.yaml` names the revision of the setup guide the file follows. A file that
+    names none follows revision 1, the guide as it was before revisions were recorded.
+11. The guide's revision goes up whenever it asks setup for something that a project connected by
+    an earlier revision would lack.
+12. When a project's file follows an earlier revision than verifique's, `verifique submit` says so
+    and tells the agent to tell the user, who can have an agent run `verifique init`. It still
+    submits.
+13. The guide has an agent in a project that is already connected bring it up to date: keep
+    whatever still holds, add what is missing, above all a check for anything that has none, prove
+    only the checks it adds or changes, and set the file to the current revision.
+
 ### `doctor`
 
-10. `verifique doctor` reads the project's `verifique.yaml`, says how many checks and stacks it
+14. `verifique doctor` reads the project's `verifique.yaml`, says how many checks and stacks it
     declares and which `sh` runs its commands, and gives the version of each add-on the project
     uses, saying when one is behind verifique's own.
-11. When any check uses the `claude` preset, it first confirms the `claude` command runs and is
+15. When any check uses the `claude` preset, it first confirms the `claude` command runs and is
     signed in, because an agent that cannot sign in fails only after a whole stack has been built.
-12. It warns about settings in `.env` that point at a database on another machine and that
+16. It warns about settings in `.env` that point at a database on another machine and that
     `verifique.yaml` does not override. The warnings never block.
-13. It pauses the queue while it runs: it waits for running checks to finish, starts no new ones, and
+17. It pauses the queue while it runs: it waits for running checks to finish, starts no new ones, and
     lets them start again when it ends, however it ends. `verifique status` says the queue is paused.
-14. For each stack, it builds once, then starts two copies side by side in the first two slots, each
+18. For each stack, it builds once, then starts two copies side by side in the first two slots, each
     with fresh databases and the seed, waits until they are ready, runs the setup steps of the stack
     and of its checks, and confirms that each copy's databases were really used. Then it stops both
     and confirms nothing still answers on their ports, so no app left a process behind.
-15. A database no copy used means the app still reaches the one in `.env`. `doctor` fails and says
+19. A database no copy used means the app still reaches the one in `.env`. `doctor` fails and says
     to point the setting the app reads at the slot's value, or to remove that database server if
     the app doesn't use it.
-16. A stack with apps but no ready path is refused, because nothing could prove it started.
-17. A stack with no apps is proved by seeding two copies. A database its seed leaves alone is
+20. A stack with apps but no ready path is refused, because nothing could prove it started.
+21. A stack with no apps is proved by seeding two copies. A database its seed leaves alone is
     accepted on the strength of the stack's settings, since nothing else runs before a check, and
     `doctor` says so.
-18. A stack that needs a limited resource, such as one simulator, is proved with a single copy.
-19. A stack in which two copies or two apps would share a port is refused.
-20. It runs every step with the queue's `PATH`, as checks do, so it proves a stack with the tools its
+22. A stack that needs a limited resource, such as one simulator, is proved with a single copy.
+23. A stack in which two copies or two apps would share a port is refused.
+24. It runs every step with the queue's `PATH`, as checks do, so it proves a stack with the tools its
     checks will get. Until a queue has run, it uses the caller's and says so.
 
 ## Never
 
 -   verifique never writes the rules into the project. It only proposes them.
 -   Neither verifique nor its guide ever installs a database server.
+-   verifique never brings a project up to date by itself. It says the guide has moved on, and the
+    user decides.
 
 ## Limits
 
@@ -156,8 +181,10 @@ queue behind the user's back.
     keys go unnoticed.
 -   `doctor` proves only a stack. Only a real check proves that whatever the tests run outside it,
     such as an app on a device, reaches the slot.
--   Setup is a one-off cost in the user's own agent time, a few dollars per project where it has
-    been measured.
+-   Setup costs the user's own agent time, a few dollars per project where it has been measured,
+    and bringing a project up to date costs some again.
+-   A file that names no revision is taken to follow revision 1, so a project connected by a later
+    guide before revisions were recorded hears of additions it may already have.
 
 ## Open questions
 
