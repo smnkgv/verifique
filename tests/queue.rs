@@ -644,15 +644,13 @@ fn current_setup(world: &World) -> String {
 }
 
 #[test]
-fn a_project_connected_by_an_earlier_guide_hears_what_setup_now_covers() {
+fn a_project_connected_by_an_earlier_guide_hears_of_it_on_submit() {
     let world = World::new();
     let submit = || world.run(&["submit", "--check", "suite", "--request", "Add the button", "--brief", "pass"]);
     let earlier = submit();
     assert!(earlier.status.success(), "{}", String::from_utf8_lossy(&earlier.stderr));
     let said = String::from_utf8_lossy(&earlier.stderr);
     assert!(said.contains("follows setup revision 1") && said.contains("verifique init"), "{said}");
-    let guide = String::from_utf8_lossy(&world.run(&["init"]).stdout).into_owned();
-    assert!(guide.starts_with("# Bring this project up to date"), "{guide}");
 
     let revision = current_setup(&world);
     let file = world.repo.join("verifique.yaml");
@@ -662,8 +660,6 @@ fn a_project_connected_by_an_earlier_guide_hears_what_setup_now_covers() {
     let current = submit();
     assert!(current.status.success(), "{}", String::from_utf8_lossy(&current.stderr));
     assert!(!String::from_utf8_lossy(&current.stderr).contains("setup revision"));
-    let guide = String::from_utf8_lossy(&world.run(&["init"]).stdout).into_owned();
-    assert!(guide.contains(&format!("already follows revision {revision}")), "{guide}");
 }
 
 #[test]
@@ -718,17 +714,6 @@ fn two_repositories_share_one_machines_slots_and_take_turns() {
     let last = busy.last().unwrap();
     let position = world.starts().iter().position(|job| job == last).unwrap();
     assert!(position <= 1, "started at {position}");
-}
-
-#[test]
-fn a_job_needing_what_the_machine_lacks_says_how_to_add_it() {
-    let mut world = World::new();
-    world.serve(1, &[]);
-    let job = world.submit("mobile", "pass");
-    let (code, said) = world.wait(&job);
-    assert_eq!(code, 2);
-    assert!(said.contains("this machine has no simulator"), "{said}");
-    assert!(said.contains("service env") && said.contains("--resource simulator="), "{said}");
 }
 
 #[test]

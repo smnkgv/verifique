@@ -10,7 +10,6 @@ use anyhow::{bail, Result};
 
 use crate::config::{Agent, Config, Stack};
 use crate::git;
-use crate::init;
 use crate::instance::{copy_env_files, Instance};
 use crate::paths;
 use crate::platform;
@@ -251,9 +250,6 @@ pub fn run(cwd: &Path) -> Result<()> {
     let repo = git::repo_root(cwd)?;
     let config = Config::load(&root)?;
     println!("config: {} check(s), {} stack(s)", config.checks.len(), config.stacks.len());
-    if let Some(note) = init::behind(config.setup_revision()) {
-        println!("{note}");
-    }
     println!("shell: {}", platform::shell_program()?.display());
     for kind in config.services.keys() {
         println!("plugin {kind}: {}", plugins::load(kind)?.version_note());

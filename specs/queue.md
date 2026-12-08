@@ -67,8 +67,7 @@ disk first and makes checks wait rather than letting them fail.
 10. A job waiting for a resource that is in use never holds up a job that fits.
 11. A check that needs several slots gets as many as the machine has. While it waits for enough to
     come free, nothing else starts, so smaller jobs cannot keep it waiting for ever.
-12. A job that needs a resource the machine does not have at all ends at once in an error naming it,
-    which says to install the queue again with the options it runs with and that resource.
+12. A job that needs a resource the machine does not have at all ends at once in an error naming it.
 13. Started stacks never take the last slot (see [stacks](stacks.md)).
 
 ### Disk

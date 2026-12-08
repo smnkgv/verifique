@@ -225,12 +225,7 @@ impl Server {
             }
             match unavailable(&job.needs, &self.options.resources) {
                 Some(missing) => {
-                    let fix = format!(
-                        "this machine has no {missing}: ask the user to run `{name} service install` with the options \
-                         `{name} service env` shows and `--resource {missing}=<how many>`",
-                        name = paths::NAME
-                    );
-                    self.store.finish(job, "error", &fix)?;
+                    self.store.finish(job, "error", &format!("this machine has no {missing}"))?;
                 }
                 None => runnable.push(job),
             }

@@ -146,7 +146,7 @@ for every check, so the data always matches the code.
 
 **Setup revision**
 : Which revision of the setup guide a project's `verifique.yaml` follows. It goes up when setup asks
-for something a project connected earlier would lack, so verifique can tell that project's agents.
+for something a project connected earlier would lack, so a submission there can say so.
 
 **Setup step**
 : An optional command that runs once a stack is ready, such as creating a throwaway user, and whose

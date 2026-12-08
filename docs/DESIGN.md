@@ -25,8 +25,8 @@ content, and a verdict with proof.
 4. **Setup by the user's own agent.** `init` prints a guide for writing the project file. The agent
    may make small edits so the app reads config from the environment, on a branch for review, and
    stops on anything bigger. `doctor` proves the result: two stacks side by side, each using its own
-   database. The file names the guide's revision, so a project connected by an earlier guide hears
-   what setup has asked for since, and `init` there says what to bring up to date.
+   database. The file names the guide's revision, so a submission in a project connected by an
+   earlier guide says the guide has moved on.
 
 ### The hand-off
 

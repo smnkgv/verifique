@@ -33,8 +33,8 @@ settings and still goes to the database in `.env`.
 A project connected by an earlier guide keeps working, so nothing in it shows that setup has since
 asked for more, such as a check for its phone apps. Its agents follow the rules that setup wrote,
 which go on sending that work outside the queue. So the project's file names the revision of the
-guide it follows, and verifique says so where the project's agents read, in what a submission
-prints, when setup has asked for more since. The user decides when to bring the project up to date,
+guide it follows, and a submission, which the project's agents read, says when the guide has moved
+on. The user decides when to bring the project up to date,
 because it takes an agent's time and changes the project's own instructions.
 
 verifique proposes the rules for the project's agents and never writes them. Some projects require a
@@ -57,9 +57,7 @@ queue behind the user's back.
 
 ### `init`
 
-5. `verifique init` prints a guide for the user's coding agent, and writes nothing itself. In a
-   project that is already connected, it first says what setup has asked for since (see "Keeping a
-   project up to date").
+5. `verifique init` prints a guide for the user's coding agent, and writes nothing itself.
 6. The guide has the agent, in order:
     1. Check that the database servers are already running. If one is missing, tell the user and
        stop: neither verifique nor the agent installs one. If the add-on for one is not installed,
@@ -134,17 +132,13 @@ queue behind the user's back.
 10. `setup` in `verifique.yaml` names the revision of the setup guide the file follows. A file that
     names none follows revision 1, the guide as it was before revisions were recorded.
 11. The guide's revision goes up whenever it asks setup for something that a project connected by
-    an earlier revision would lack, and verifique keeps a short account of what each revision added.
-12. When a project's file follows an earlier revision than verifique's, `verifique submit`,
-    `verifique stack start` and `verifique doctor` say so, name what setup has asked for since, and
-    tell the agent to tell the user, who can have an agent run `verifique init`. They still do what
-    they were asked.
-13. In a connected project, `verifique init` says which revision its file follows and lists what
-    each later revision asks for, then gives the whole guide. The agent works through it against
-    what the project has: it keeps whatever still holds and adds what is missing, above all a check
-    for anything that has none. It proves only the checks it adds or changes, changes the rules as
-    the guide says, and sets the file to the current revision. When the file already follows the
-    current revision, `init` says so before the guide.
+    an earlier revision would lack.
+12. When a project's file follows an earlier revision than verifique's, `verifique submit` says so
+    and tells the agent to tell the user, who can have an agent run `verifique init`. It still
+    submits.
+13. The guide has an agent in a project that is already connected bring it up to date: keep
+    whatever still holds, add what is missing, above all a check for anything that has none, prove
+    only the checks it adds or changes, and set the file to the current revision.
 
 ### `doctor`
 
@@ -177,7 +171,7 @@ queue behind the user's back.
 
 -   verifique never writes the rules into the project. It only proposes them.
 -   Neither verifique nor its guide ever installs a database server.
--   verifique never brings a project up to date by itself. It says what setup now asks for, and the
+-   verifique never brings a project up to date by itself. It says the guide has moved on, and the
     user decides.
 
 ## Limits

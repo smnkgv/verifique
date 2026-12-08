@@ -48,8 +48,8 @@ checks:
 ```
 
 `setup` names the revision of the setup guide the file follows, which the guide writes. When a newer
-verifique asks setup for more, `submit`, `stack start` and `doctor` say what, and `verifique init`
-tells your agent what to bring up to date. A file without it follows revision 1.
+verifique asks setup for more, `submit` says so, and `verifique init` gives your agent the guide to
+bring the project up to date with. A file without it follows revision 1.
 
 Commands are POSIX `sh` on every OS: the system `sh` on macOS and Linux, and Git for Windows' `sh` on
 Windows. Write paths in them with forward slashes, which all three understand.
