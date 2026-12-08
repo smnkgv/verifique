@@ -750,8 +750,24 @@ fn clear(branch: Option<String>, check: Option<String>) -> Result<ExitCode> {
         Some(branch) => branch,
         None => git::current_branch(&cwd)?.ok_or_else(|| anyhow!("not on a branch: pass --branch"))?,
     };
-    let changed = Store::open()?.clear(&repo, &branch, check.as_deref())?;
-    println!("cleared {branch} ({changed} check(s))");
+    let store = Store::open()?;
+    let (here, elsewhere): (Vec<_>, Vec<_>) = store
+        .needs_you()?
+        .into_iter()
+        .filter(|n| n.branch == branch && check.as_deref().is_none_or(|check| n.check == check))
+        .partition(|n| n.repo == repo);
+    // A project is the repository the command runs in: run elsewhere, it must not claim to have cleared anything.
+    if here.is_empty() {
+        let what = check.map_or_else(|| branch.clone(), |check| format!("{branch} {check}"));
+        eprintln!("nothing of {what} needs you in {repo}");
+        for n in elsewhere {
+            eprintln!("{} {} needs you in {}: run `{} clear` there", n.branch, n.check, n.repo, paths::NAME);
+        }
+        return Ok(ExitCode::FAILURE);
+    }
+    store.clear(&repo, &branch, check.as_deref())?;
+    let checks: Vec<&str> = here.iter().map(|n| n.check.as_str()).collect();
+    println!("cleared {branch}: {}", checks.join(", "));
     Ok(ExitCode::SUCCESS)
 }
 

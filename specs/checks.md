@@ -119,7 +119,9 @@ verifique sends the branch to a person.
     a new branch.
 24. Landing in needs-you raises a desktop notification (see [queue](queue.md)).
 25. `verifique clear` hands the current branch back to its agents and resets the count, for all its
-    checks or the one named with `--check`. `--branch` names another branch.
+    checks or the one named with `--check`. `--branch` names another branch. It acts in the project it
+    runs in: when nothing of that branch needs you there, it changes nothing, says so, names any
+    project where that branch does need you, and exits non-zero.
 
 ### Limited resources
 
