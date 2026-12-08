@@ -116,7 +116,7 @@ enum Commands {
     Clean,
     /// Prove this project's stacks can run side by side
     Doctor,
-    /// Print the setup guide for your coding agent
+    /// Print the setup guide for your coding agent, or what a project already connected lacks
     Init {
         /// Print only the wording for the project's agent instructions
         #[arg(long)]
@@ -294,6 +294,24 @@ fn warn_if_no_server(store: &Store) {
     }
 }
 
+/// Agents read what a submission prints, so a project connected by an earlier guide hears there
+/// what setup now covers, and not only from a command a person runs.
+fn warn_if_setup_behind(config: &Config) {
+    if let Some(note) = init::behind(config.setup_revision()) {
+        eprintln!("{note}");
+    }
+}
+
+/// The revision of the setup guide the project here follows, or none when it isn't connected. Only
+/// that key is read, so a file with a mistake elsewhere still gets the guide that fixes it.
+fn connected_revision(cwd: &Path) -> Option<u32> {
+    let root = git::worktree_root(cwd).unwrap_or_else(|_| cwd.to_path_buf());
+    let raw = fs::read_to_string(root.join(paths::CONFIG_FILE)).ok()?;
+    let file: Option<serde_yaml_ng::Value> = serde_yaml_ng::from_str(&raw).ok();
+    let named = file.as_ref().and_then(|file| file.get("setup")).and_then(serde_yaml_ng::Value::as_u64);
+    Some(named.and_then(|revision| u32::try_from(revision).ok()).unwrap_or(init::UNRECORDED))
+}
+
 fn submit(check: Option<String>, request: String, brief: String, headed: bool, args: Vec<String>) -> Result<ExitCode> {
     let cwd = std::env::current_dir()?;
     let config = Config::load(&git::worktree_root(&cwd)?)?;
@@ -341,6 +359,7 @@ fn submit(check: Option<String>, request: String, brief: String, headed: bool, a
         eprintln!("uncommitted work captured as {}", &snapshot.tree[..9]);
     }
     warn_if_no_server(&store);
+    warn_if_setup_behind(&config);
     Ok(ExitCode::SUCCESS)
 }
 
@@ -373,6 +392,7 @@ fn stack_start(name: Option<String>, minutes: f64, seed: Option<String>, args: V
         needs: &needs,
     })?;
     warn_if_no_server(&store);
+    warn_if_setup_behind(&config);
     eprintln!("job {id}: waiting for a slot");
     loop {
         let job = store.get(id)?.ok_or_else(|| anyhow!("no job {id}"))?;
@@ -869,7 +889,12 @@ fn run(cli: Cli) -> Result<ExitCode> {
             Ok(ExitCode::SUCCESS)
         }
         Commands::Init { rules } => {
-            print!("{}", if rules { init::rules() } else { init::guide() });
+            let printed = match (rules, connected_revision(&std::env::current_dir()?)) {
+                (true, _) => init::rules(),
+                (false, None) => init::guide(),
+                (false, Some(revision)) => init::update(revision),
+            };
+            print!("{printed}");
             Ok(ExitCode::SUCCESS)
         }
         Commands::Service { action } => {

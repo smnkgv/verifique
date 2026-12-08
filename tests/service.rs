@@ -128,9 +128,14 @@ fn said(out: &Output) -> String {
 fn a_restart_brings_the_queue_back_after_an_update_replaced_its_program() {
     let machine = Machine::new("updated");
     assert!(machine.run(&["updates", "off"]).status.success());
-    let installed = machine.run(&["service", "install", "--slots", "1", "--first-slot", "60", "--min-free-gb", "0"]);
+    let installed = machine.run(&["service", "install", "--slots", "1", "--first-slot", "60", "--min-free-gb", "0", "--resource", "simulator=1"]);
     assert!(installed.status.success(), "{}", said(&installed));
+    let options = "options: --slots 1 --first-slot 60 --min-free-gb 0 --resource simulator=1\n";
+    assert!(String::from_utf8_lossy(&installed.stdout).contains(options), "{}", said(&installed));
     machine.wait_until_serving();
+    // As the queue recorded them, for whoever adds an option to install it again with the rest.
+    let shown = machine.run(&["service", "env"]);
+    assert!(String::from_utf8_lossy(&shown.stdout).starts_with(options), "{}", said(&shown));
 
     machine.pin_program_in_launchd();
     // Signed again, so launchd sees a different program, as it does after an update.

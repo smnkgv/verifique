@@ -1,5 +1,81 @@
 use crate::paths::{CONFIG_FILE, NAME};
 
+/// The setup guide's revision, which a project's `setup` names. Raise it, and say in `REVISIONS`
+/// what it adds, whenever the guide asks setup for something that a project connected by an earlier
+/// one would lack.
+pub const SETUP: u32 = 2;
+
+/// What setup asked for at each revision that the one before did not.
+struct Revision {
+    number: u32,
+    /// What it adds, short enough for one line of a command's output.
+    gist: &'static str,
+    /// What it adds, as items of a list in the guide.
+    asks: &'static str,
+}
+
+const REVISIONS: &[Revision] = &[Revision {
+    number: 2,
+    gist: "a check for every app the project ships, phone and desktop apps included",
+    asks: "\
+-   Every app the project ships, such as a website, an API, a phone app or a desktop app, gets a
+    check for each way the project verifies work on it, and the rules send all of it through
+    verifique, so that no agent verifies anything outside it.
+-   A device the checks make, such as a simulator, belongs to its slot: one per slot, named after
+    it, made only when the slot has none and reset at the start of a run. A cancelled check stops
+    what only it can reach.
+-   A check keeps the files worth keeping, such as a test report, in the folder
+    `VERIFIQUE_EVIDENCE` names, since the next check reuses the slot.
+",
+}];
+
+/// The revision a file that names none follows: it was written before revisions were recorded.
+pub const UNRECORDED: u32 = 1;
+
+fn since(revision: u32) -> impl Iterator<Item = &'static Revision> {
+    REVISIONS.iter().filter(move |added| added.number > revision)
+}
+
+/// One line for the agents of a project connected by an earlier revision of the guide, or none.
+pub fn behind(revision: u32) -> Option<String> {
+    let gists: Vec<&str> = since(revision).map(|added| added.gist).collect();
+    if gists.is_empty() {
+        return None;
+    }
+    Some(format!(
+        "note: {CONFIG_FILE} follows setup revision {revision}, and setup now asks for more: {}. \
+         Tell the user, who can have an agent run `{NAME} init` to bring the project up to date.",
+        gists.join("; ")
+    ))
+}
+
+/// The guide for a project that is already connected, by the revision its file names.
+pub fn update(revision: u32) -> String {
+    let asks: String = since(revision).map(|added| added.asks).collect();
+    if asks.is_empty() {
+        return format!(
+            "This project's {CONFIG_FILE} already follows revision {SETUP} of the guide below, the \
+             current one.\n\n{}",
+            guide()
+        );
+    }
+    format!(
+        r#"# Bring this project up to date with {NAME}
+
+This project is already connected: its {CONFIG_FILE} follows revision {revision} of the setup guide,
+and the guide below is revision {SETUP}. Since then, setup also asks for this:
+
+{asks}
+Work through the guide against what the project has now. Keep whatever still holds and add what it
+lacks, above all a check for anything step 2 lists that has none. Prove each check you add or change
+as step 6 says: checks you leave alone need no new run. Change the rules as step 7 says. Then set
+`setup: {SETUP}` at the top of {CONFIG_FILE}.
+
+{guide}"#,
+        guide = guide()
+    )
+}
+
 /// The wording for a project's agent instructions. `init` only ever proposes it: some projects
 /// require a person to approve changes to those files.
 pub fn rules() -> String {
@@ -73,6 +149,7 @@ uses, which a Dockerfile or deploy config usually shows, not a generic `start` s
 only work one way, and a warning at startup can mean a page will fail later.
 
 ```yaml
+setup: {SETUP}                        # the revision of this guide the file follows
 services:                       # servers that are already running
     postgres: {{ url: postgres://postgres:postgres@127.0.0.1:5432 }}
     redis: {{}}
@@ -123,6 +200,9 @@ checks:
         notes: |
             What a newcomer would need to know to reach the app.
 ```
+
+`setup` tells {NAME} which revision of this guide the file follows, so that it can tell the
+project's agents when setup asks for more. Keep it as it is above.
 
 Every command is POSIX `sh`, on every OS: on Windows, {NAME} runs it with the `sh` that comes with
 Git for Windows. Write paths with forward slashes, and keep commands to what `sh` and the project's
@@ -204,9 +284,9 @@ the start of a run instead of deleting it at the end. A check ended before it cl
 at most one per slot, where making a new one each run leaves another every time, each taking
 gigabytes of disk.
 
-If a check needs the queue started with an option it lacks, such as a resource, ask the user to add
-it to `{NAME} service install`, along with the options the queue already has, and wait for them to
-say it's done. Never leave a check out to avoid asking.
+If a check needs the queue started with an option it lacks, such as a resource, ask the user to run
+`{NAME} service install` with the options `{NAME} service env` shows the queue runs with, and the
+new one, and wait for them to say it's done. Never leave a check out to avoid asking.
 
 ## 5. Only if the app hardcodes something
 
@@ -246,4 +326,39 @@ project keeps on the same subject, so that no two contradict.
 "#,
         rules = rules()
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_newest_revision_is_the_guides() {
+        assert_eq!(REVISIONS.last().map(|added| added.number), Some(SETUP));
+    }
+
+    #[test]
+    fn a_new_project_starts_on_the_current_revision() {
+        assert!(guide().contains(&format!("\nsetup: {SETUP} ")));
+    }
+
+    #[test]
+    fn a_project_on_the_current_revision_hears_nothing() {
+        assert_eq!(behind(SETUP), None);
+        assert!(update(SETUP).starts_with(&format!("This project's {CONFIG_FILE} already follows revision {SETUP}")));
+    }
+
+    #[test]
+    fn a_project_on_an_earlier_revision_hears_what_setup_added_since() {
+        let note = behind(UNRECORDED).unwrap();
+        assert!(note.contains("phone and desktop apps included"), "{note}");
+        assert!(note.contains("Tell the user"), "{note}");
+        assert!(!note.contains('\n'), "one line: {note}");
+
+        let update = update(UNRECORDED);
+        assert!(update.starts_with("# Bring this project up to date"), "{update}");
+        assert!(update.contains("a phone app or a desktop app"));
+        assert!(update.contains(&format!("set\n`setup: {SETUP}`")));
+        assert!(update.contains("# Connect this project to"), "the whole guide follows");
+    }
 }

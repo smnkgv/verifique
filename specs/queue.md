@@ -47,8 +47,9 @@ disk first and makes checks wait rather than letting them fail.
 4. Installing records the `PATH` the user works with (on macOS and Linux their login shell's, on
    Windows their terminal's) and the few other variables tools need to be found, such as
    the home folder, the language and SDK locations, and never credentials from the shell. Every step
-   runs with them. `verifique service env` shows what the service sees and which common tools it can
-   find.
+   runs with them. `verifique service env` shows the options the queue started with, as
+   `verifique service install` takes them, so that someone adding one can install it again with the
+   rest unchanged, and what the service sees and which common tools it can find.
 5. A second queue cannot start while one is running.
 6. When no queue is running, `submit`, `wait`, `stack start`, `status` and a `cancel` of a running
    job say so, and say how to start one.
@@ -66,7 +67,8 @@ disk first and makes checks wait rather than letting them fail.
 10. A job waiting for a resource that is in use never holds up a job that fits.
 11. A check that needs several slots gets as many as the machine has. While it waits for enough to
     come free, nothing else starts, so smaller jobs cannot keep it waiting for ever.
-12. A job that needs a resource the machine does not have at all ends at once in an error naming it.
+12. A job that needs a resource the machine does not have at all ends at once in an error naming it,
+    which says to install the queue again with the options it runs with and that resource.
 13. Started stacks never take the last slot (see [stacks](stacks.md)).
 
 ### Disk

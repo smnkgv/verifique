@@ -60,8 +60,14 @@ fn read_env() -> Result<BTreeMap<String, String>> {
 }
 
 fn serve_args(options: &Install) -> Vec<String> {
+    let mut args = vec!["serve".to_string()];
+    args.extend(self::options(options));
+    args
+}
+
+/// The options as `service install` and `serve` take them.
+pub fn options(options: &Install) -> Vec<String> {
     let mut args = vec![
-        "serve".to_string(),
         "--slots".to_string(),
         options.slots.to_string(),
         "--first-slot".to_string(),
@@ -90,7 +96,8 @@ pub fn install(options: &Install) -> Result<()> {
     platform::install_service(&ServiceSpec { program: &program, args: &args, env: &environment, env_file: &env_file(), log: &log_file() })?;
     println!("installed: {} slot(s), starting at login", options.slots);
     println!("\n{WARNING}\n");
-    show_env()
+    // The new queue may not have started yet, so the options it records could still be the last one's.
+    print_env(Some(self::options(options).join(" ")))
 }
 
 /// Says "restarted" only once a new queue runs, because a service manager can accept a restart and
@@ -126,9 +133,18 @@ pub fn uninstall() -> Result<()> {
     Ok(())
 }
 
-/// What the service sees, and which tools it can find with it.
+/// The options the queue runs with, what the service sees, and which tools it can find with it.
 pub fn show_env() -> Result<()> {
+    let options = Store::open()?.setting(server::KEY_OPTIONS)?;
+    print_env(options)
+}
+
+fn print_env(options: Option<String>) -> Result<()> {
     let environment = read_env()?;
+    // A queue from before verifique recorded them says nothing until it restarts.
+    if let Some(options) = options {
+        println!("options: {options}\n");
+    }
     for (name, value) in &environment {
         println!("{name}={value}");
     }
@@ -151,5 +167,11 @@ mod tests {
     fn the_installed_server_keeps_every_machine_setting() {
         let args = serve_args(&Install { slots: 3, first_slot: 4, min_free_gb: 9, resources: vec!["simulator=1".into()] });
         assert_eq!(args, ["serve", "--slots", "3", "--first-slot", "4", "--min-free-gb", "9", "--resource", "simulator=1"]);
+    }
+
+    #[test]
+    fn the_options_shown_are_what_install_takes() {
+        let options = options(&Install { slots: 2, first_slot: 4, min_free_gb: 5, resources: vec!["simulator=1".into(), "emulator=1".into()] });
+        assert_eq!(options.join(" "), "--slots 2 --first-slot 4 --min-free-gb 5 --resource simulator=1 --resource emulator=1");
     }
 }

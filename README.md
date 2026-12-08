@@ -157,7 +157,9 @@ verifique init
 ```
 
 The agent reads your code and writes `verifique.yaml`: how to start your app, what two copies of it
-would fight over, and which checks to run.
+would fight over, and which checks to run. When a newer verifique asks setup for more, such as a check for
+your phone app, `verifique submit` says so, and running `verifique init` again tells your agent what
+to add.
 
 ### 3. Prove it
 

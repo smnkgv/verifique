@@ -632,6 +632,40 @@ fn output_piped_into_a_reader_that_stops_early_ends_quietly() {
     assert_eq!(String::from_utf8_lossy(&out.stderr), "");
 }
 
+/// The setup revision a new project starts on, as the guide gives it.
+fn current_setup(world: &World) -> String {
+    let unconnected = world.root.join("unconnected");
+    fs::create_dir_all(&unconnected).unwrap();
+    git(&unconnected, &["init", "-q"]);
+    let guide = String::from_utf8_lossy(&world.run_in(&unconnected, &["init"]).stdout).into_owned();
+    assert!(guide.starts_with("# Connect this project"), "{guide}");
+    let line = guide.lines().find_map(|line| line.strip_prefix("setup: ")).expect("the guide's file names its revision");
+    line.split_whitespace().next().unwrap().to_string()
+}
+
+#[test]
+fn a_project_connected_by_an_earlier_guide_hears_what_setup_now_covers() {
+    let world = World::new();
+    let submit = || world.run(&["submit", "--check", "suite", "--request", "Add the button", "--brief", "pass"]);
+    let earlier = submit();
+    assert!(earlier.status.success(), "{}", String::from_utf8_lossy(&earlier.stderr));
+    let said = String::from_utf8_lossy(&earlier.stderr);
+    assert!(said.contains("follows setup revision 1") && said.contains("verifique init"), "{said}");
+    let guide = String::from_utf8_lossy(&world.run(&["init"]).stdout).into_owned();
+    assert!(guide.starts_with("# Bring this project up to date"), "{guide}");
+
+    let revision = current_setup(&world);
+    let file = world.repo.join("verifique.yaml");
+    let yaml = fs::read_to_string(&file).unwrap();
+    fs::write(&file, format!("setup: {revision}\n{yaml}")).unwrap();
+    commit(&world.repo, "set up again");
+    let current = submit();
+    assert!(current.status.success(), "{}", String::from_utf8_lossy(&current.stderr));
+    assert!(!String::from_utf8_lossy(&current.stderr).contains("setup revision"));
+    let guide = String::from_utf8_lossy(&world.run(&["init"]).stdout).into_owned();
+    assert!(guide.contains(&format!("already follows revision {revision}")), "{guide}");
+}
+
 #[test]
 fn checks_wait_for_disk_after_idle_slots_are_cleared() {
     let mut world = World::new();
@@ -684,6 +718,17 @@ fn two_repositories_share_one_machines_slots_and_take_turns() {
     let last = busy.last().unwrap();
     let position = world.starts().iter().position(|job| job == last).unwrap();
     assert!(position <= 1, "started at {position}");
+}
+
+#[test]
+fn a_job_needing_what_the_machine_lacks_says_how_to_add_it() {
+    let mut world = World::new();
+    world.serve(1, &[]);
+    let job = world.submit("mobile", "pass");
+    let (code, said) = world.wait(&job);
+    assert_eq!(code, 2);
+    assert!(said.contains("this machine has no simulator"), "{said}");
+    assert!(said.contains("service env") && said.contains("--resource simulator="), "{said}");
 }
 
 #[test]
