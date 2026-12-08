@@ -776,7 +776,21 @@ fn three_failures_send_a_branch_to_needs_you_until_it_is_cleared() {
     let job = world.submit("suite", "pass");
     assert_eq!(world.wait(&job).0, 0);
 
-    assert!(world.run(&["clear"]).status.success());
+    // Run in another project, clear changes nothing and says where the branch needs you.
+    let other = world.root.join("project").join("other");
+    fs::create_dir_all(&other).unwrap();
+    world.write_repo(&other);
+    let elsewhere = world.run_in(&other, &["clear"]);
+    assert!(!elsewhere.status.success());
+    let said = String::from_utf8_lossy(&elsewhere.stderr);
+    assert!(said.contains("nothing of main needs you in"), "{said}");
+    let repo = world.repo.file_name().unwrap().to_string_lossy().into_owned();
+    assert!(said.contains("main manual needs you in") && said.contains(&repo), "{said}");
+    assert_eq!(world.status_json()["needs_you"].as_array().unwrap().len(), 1);
+
+    let cleared = world.run(&["clear"]);
+    assert!(cleared.status.success());
+    assert_eq!(String::from_utf8_lossy(&cleared.stdout).trim(), "cleared main: manual");
     assert_eq!(world.status_json()["needs_you"].as_array().unwrap().len(), 0);
     let job = world.submit("manual", "pass");
     assert_eq!(world.wait(&job).0, 0);
