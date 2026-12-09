@@ -126,8 +126,9 @@ place of. Not a verdict.
 the work against it.
 
 **Resource**
-: Something limited on the machine that a check needs, such as a phone simulator. Declared on the
-machine with a count, and named by a check or stack under `needs`.
+: Something the machine has a fixed number of, however many slots it runs, that a check needs, such
+as a phone plugged into it. A device each slot makes for itself, such as a simulator, is not one.
+Declared on the machine with a count, and named by a check or stack under `needs`.
 
 **Retry**
 : A submission from a branch whose last result for that check was a failure. A retry goes ahead of

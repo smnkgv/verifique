@@ -125,9 +125,10 @@ verifique sends the branch to a person.
 
 ### Limited resources
 
-26. Something limited, such as a phone simulator, is named under `needs` on a check or its stack,
-    with how many it takes. The machine says how many it has with `--resource <name>=<count>` (see
-    [queue](queue.md)).
+26. Something the machine has a fixed number of, such as a phone plugged into it, is named under
+    `needs` on a check or its stack, with how many it takes. A device each slot makes for itself,
+    such as a simulator, is not named: the number of slots already limits it. The machine says how
+    many it has with `--resource <name>=<count>` (see [queue](queue.md)).
 27. A job that needs more of something than the machine has ends in an error naming it.
 
 ## Never

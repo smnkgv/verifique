@@ -78,6 +78,7 @@ How a check reports:
 -   `type: agent` also needs `steps`, `saw` and at least one file in `$VERIFIQUE_EVIDENCE` before a pass
     counts.
 
-Anything limited, such as a simulator, goes in `needs` and is declared on the machine with
-`--resource simulator=1`. `verifique service env` shows the options the queue runs with, to install it
-again with one more.
+Something the machine has a fixed number of, such as a phone plugged into it, goes in `needs` and is
+declared on the machine with `--resource phone=1`. A device each slot makes for itself, such as a
+simulator, needs neither, since the number of slots already limits it. `verifique service env` shows
+the options the queue runs with, to install it again with one more.

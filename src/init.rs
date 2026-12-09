@@ -209,23 +209,26 @@ the checker starts from nothing else.
 
 The queue runs every step with the PATH recorded when it was installed, which `{NAME} service env`
 shows, and `doctor` uses the same. Make sure that gives the versions production uses, such as the
-same Node, and tell the user if it doesn't. A step must change nothing outside the slot: some
-installers clean shared caches, such as `playwright install`, which deletes browser versions other
-projects use unless `PLAYWRIGHT_SKIP_BROWSER_GC=1` is set.
+same Node, and tell the user if it doesn't. To change it, they change their shell's settings, open a
+new terminal and install the queue again from there. A step must change nothing outside the slot:
+some installers clean shared caches, such as `playwright install`, which deletes browser versions
+other projects use unless `PLAYWRIGHT_SKIP_BROWSER_GC=1` is set.
 
 A check runs whatever the project's own tests run, including a device, a simulator or a helper they
-start, since {NAME} starts only a stack's apps and a check's commands. Name anything the machine has
-only a few of under `needs` on the check, with how many it takes, such as `needs: {{ simulator: 1 }}`:
-the queue then runs only as many at once as it was started with, such as `--resource simulator=1`.
-Whatever runs outside the stack must reach the slot the way the project's own tests reach it, and
-`doctor` proves only the stack, so prove it with a real check. A check that is cancelled or runs out
-of time is asked to stop and, on macOS and Linux, gets 30 seconds before it is ended: in that time
-it must stop whatever only it can reach, such as a simulator, which runs under a system service.
-A device the checks make, such as a simulator, belongs to the slot: give each slot its own, named
-after its slot number (`$VERIFIQUE_SLOT`), make it only when that slot has none, and reset it at
-the start of a run instead of deleting it at the end. A check ended before it cleans up then leaves
-at most one per slot, where making a new one each run leaves another every time, each taking
-gigabytes of disk.
+start, since {NAME} starts only a stack's apps and a check's commands. Whatever runs outside the
+stack must reach the slot the way the project's own tests reach it, and `doctor` proves only the
+stack, so prove it with a real check. A check that is cancelled or runs out of time is asked to stop
+and, on macOS and Linux, gets 30 seconds before it is ended: in that time it must stop whatever only
+it can reach, such as a simulator, which runs under a system service. A device the checks make, such
+as a simulator, belongs to the slot: give each slot its own, named after its slot number
+(`$VERIFIQUE_SLOT`), make it only when that slot has none, and reset it at the start of a run
+instead of deleting it at the end. A check ended before it cleans up then leaves at most one per
+slot, where making a new one each run leaves another every time, each taking gigabytes of disk.
+Since each slot has its own, the number of slots, which is the user's to choose, already limits how
+many devices run at once, so they need no other limit. Name under `needs` only something the machine
+has a fixed number of however many slots it runs, such as a phone plugged into it, with how many a
+check takes, such as `needs: {{ phone: 1 }}`: the queue then runs only as many at once as it was
+started with, such as `--resource phone=1`.
 
 If a check needs the queue started with an option it lacks, such as a resource, ask the user to run
 `{NAME} service install` with the options `{NAME} service env` shows the queue runs with, and the

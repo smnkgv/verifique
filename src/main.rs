@@ -166,7 +166,7 @@ struct Machine {
     /// Start no check with less disk free than this, in GB
     #[arg(long, default_value_t = 5)]
     min_free_gb: u64,
-    /// Something limited on this machine, such as simulator=1
+    /// Something this machine has a fixed number of, such as phone=1
     #[arg(long = "resource", value_name = "NAME=COUNT")]
     resources: Vec<String>,
 }
@@ -252,7 +252,7 @@ enum Switch {
 
 #[derive(Subcommand)]
 enum ServiceAction {
-    /// Install and start it, recording this shell's PATH
+    /// Install and start it, recording the PATH you work with
     Install(Machine),
     /// Restart it, for example after a new build
     Restart,

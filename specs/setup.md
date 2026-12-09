@@ -81,13 +81,14 @@ queue behind the user's back.
        the stack, and fit the time limits to the longest run the project's agents will submit.
        Have each check keep the files worth keeping, such as a test report, in its evidence folder,
        since the next check reuses the slot. Make sure what `setup` prints works as printed. A check runs whatever the project's own
-       tests run, including a device, a simulator or a helper they start, and anything the machine
-       has only a few of is declared as a limited resource. A real check proves that whatever runs
-       outside the stack reaches the slot. A check stops what only it can reach, such as a
-       simulator, when it is told to stop. A device the checks make is the slot's own: one per
-       slot, named after it, made only when the slot has none, and reset at the start of a run
-       rather than deleted at its end, so a check ended before it cleans up leaves none extra. If
-       a check needs the queue started with an option it lacks, ask the user to install the queue
+       tests run, including a device, a simulator or a helper they start. Only what the machine has
+       a fixed number of, such as a phone plugged into it, is declared as a limited resource: a
+       device the checks make needs none, since the slots already limit it. A real check proves
+       that whatever runs outside the stack reaches the slot. A check stops what only it can reach,
+       such as a simulator, when it is told to stop. A device the checks make is the slot's own: one
+       per slot, named after it, made only when the slot has none, and reset at the start of a run
+       rather than deleted at its end, so a check ended before it cleans up leaves none extra. If a
+       check needs the queue started with an option it lacks, ask the user to install the queue
        again with the options it runs with, which `verifique service env` shows, and the new one,
        and wait.
     5. Only if the app hardcodes a value, make small edits so it reads the value from the
@@ -162,7 +163,7 @@ queue behind the user's back.
 21. A stack with no apps is proved by seeding two copies. A database its seed leaves alone is
     accepted on the strength of the stack's settings, since nothing else runs before a check, and
     `doctor` says so.
-22. A stack that needs a limited resource, such as one simulator, is proved with a single copy.
+22. A stack that needs a limited resource, such as one phone, is proved with a single copy.
 23. A stack in which two copies or two apps would share a port is refused.
 24. It runs every step with the queue's `PATH`, as checks do, so it proves a stack with the tools its
     checks will get. Until a queue has run, it uses the caller's and says so.
