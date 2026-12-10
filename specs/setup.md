@@ -72,8 +72,11 @@ queue behind the user's back.
        start command production uses. Point every setting that names a port, a database or a shared
        resource at the slot's values. Set the time zone and anything else production sets that
        changes behaviour. Point cloud credentials in the home folder at nothing unless a check needs
-       them. If `.env` lacks something, tell the user what to add rather than filling it in. Let
-       verifique's settings through any tool that passes on only some environment variables.
+       them. A check that does gets them from the command that uses them, which also clears any
+       profile `.env` names, because some cloud tools look for a named profile rather than use the
+       credentials they are given. If `.env` lacks something, tell the user what to add rather than
+       filling it in. Let verifique's settings through any tool that passes on only some environment
+       variables.
        Make sure the queue's `PATH`, which `verifique service env` shows, gives the versions
        production uses. If the app only works at one host name, such as `localhost`, name it on the
        stack. Keep every step from changing anything outside its slot, such as installers that

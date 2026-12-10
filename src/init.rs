@@ -2,7 +2,7 @@ use crate::paths::{CONFIG_FILE, NAME};
 
 /// The setup guide's revision, which a project's `setup` names. Raise it whenever the guide asks
 /// setup for something that a project connected by an earlier one would lack.
-pub const SETUP: u32 = 2;
+pub const SETUP: u32 = 3;
 
 /// The revision a file that names none follows: it was written before revisions were recorded.
 pub const UNRECORDED: u32 = 1;
@@ -194,7 +194,10 @@ Settings that do not name a resource can still change what the app does. Set the
 uses, and anything else production sets that affects behaviour. Cloud SDKs read credentials from the
 home directory as well as `.env`, so a check can reach a real account even with a clean `.env`:
 unless a check needs them, point those at nothing, for example `AWS_SHARED_CREDENTIALS_FILE: /dev/null`,
-`AWS_CONFIG_FILE: /dev/null` and `AWS_EC2_METADATA_DISABLED: "true"`.
+`AWS_CONFIG_FILE: /dev/null` and `AWS_EC2_METADATA_DISABLED: "true"`. When a check does need an
+account, hand its credentials to the command that uses them, and clear any profile `.env` names in
+that command too, such as with `unset AWS_PROFILE`: some SDKs look for a named profile, in the file
+you pointed at nothing, rather than use the credentials they were given.
 
 A person starting a stack by hand sometimes wants real data in it. If the project has a way to load
 a dump, name it under `seeds`, loading into the slot's own databases through the values above:
