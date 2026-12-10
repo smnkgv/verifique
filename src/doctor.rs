@@ -158,7 +158,7 @@ fn check_stack(name: &str, stack: &Stack, project: &Project) -> Result<()> {
     fs::create_dir_all(&log_dir)?;
     let log = log_dir.join("prepare.log");
 
-    // A stack that needs a limited resource, such as one simulator, can't be proved side by side.
+    // A stack that needs a limited resource, such as one phone, can't be proved side by side.
     let count: usize = if stack.needs.is_empty() { 2 } else { 1 };
     let base = Env::from([("VERIFIQUE_REPO".to_string(), project.repo.to_string())]);
     let mut instances = (0..count)
