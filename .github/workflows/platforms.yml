@@ -46,6 +46,8 @@ jobs:
                   # MongoDB 8 refuses Linux kernels 6.19 to 7.0.13 (SERVER-121912), which the runners have.
                   docker run -d --name mongo -p 27017:27017 mongo:9
                   # The server as a package, since one test starts a redis-server of its own.
+                  # The runner's own list can name packages Ubuntu has replaced since.
+                  sudo apt-get update -qq
                   sudo apt-get install -y -qq redis-server postgresql-client
                   sudo systemctl start redis-server
                   until pg_isready -q -h 127.0.0.1; do sleep 1; done
