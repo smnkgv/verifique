@@ -106,6 +106,22 @@ case "$(cat "$VERIFIQUE_BRIEF")" in
     echo '{"verdict":"passed","summary":"ok","saw":"the page"}' > "$VERIFIQUE_RESULT" ;;
   fail)
     echo '{"verdict":"failed","summary":"it broke"}' > "$VERIFIQUE_RESULT" ;;
+  unfinished)
+    echo '{"verdict":"unfinished","summary":"search works","steps":["searched for tea"],"not_checked":"the basket"}' > "$VERIFIQUE_RESULT" ;;
+  late)
+    echo image > "$VERIFIQUE_EVIDENCE/final.png"
+    echo '{"verdict":"passed","summary":"search works","steps":["searched for tea"],"saw":"three teas","not_checked":"the basket"}' > "$VERIFIQUE_RESULT"
+    sleep 60 ;;
+  late-half)
+    printf '{"verdict":"passed","summary":"sea' > "$VERIFIQUE_RESULT"
+    sleep 60 ;;
+  late-silent)
+    sleep 60 ;;
+  interrupted)
+    [ ! -e "$VERIFIQUE_EVIDENCE/final.png" ] || exit 0
+    echo '{"verdict":"passed","summary":"ok","steps":["opened it"],"saw":"the page"}' > "$VERIFIQUE_RESULT"
+    echo image > "$VERIFIQUE_EVIDENCE/final.png"
+    sleep 60 ;;
 esac
 "#;
 
@@ -187,6 +203,12 @@ impl World {
         fs::write(repo.join("verifique.yaml"), config(self.base_port, &self.root.join("project"))).unwrap();
         fs::write(repo.join(".gitignore"), ".env\n").unwrap();
         commit(repo, "first");
+    }
+
+    /// A project whose checks may run for `seconds`, so a test needn't wait out the default limit.
+    fn limit_checks(&self, seconds: u32) {
+        let yaml = format!("timeouts: {{ runSec: {seconds} }}\n{}", config(self.base_port, &self.helpers()));
+        fs::write(self.repo.join("verifique.yaml"), yaml).unwrap();
     }
 
     fn command(&self, cwd: &Path, args: &[&str]) -> Command {
@@ -916,6 +938,84 @@ fn an_agent_failure_needs_no_proof() {
 }
 
 #[test]
+fn an_agent_that_runs_out_of_time_never_passes_and_its_findings_come_back() {
+    let mut world = World::new();
+    world.limit_checks(5);
+    world.serve(1, &[]);
+    let job = world.submit("agent", "late");
+    let (code, waited) = world.wait(&job);
+    assert_eq!(code, 2, "{waited}");
+    let shown = String::from_utf8_lossy(&world.run(&["show", &job]).stdout).into_owned();
+    for out in [&waited, &shown] {
+        for expected in [
+            "check timed out after 5 seconds",
+            "search works",
+            "searched for tea",
+            "saw: three teas",
+            "not checked: the basket",
+        ] {
+            assert!(out.contains(expected), "missing {expected}:\n{out}");
+        }
+    }
+    let verdict = world.run(&["verdict", "--check", "agent", "--json"]);
+    assert_eq!(verdict.status.code(), Some(2));
+    let verdict: serde_json::Value = serde_json::from_slice(&verdict.stdout).unwrap();
+    assert_eq!(verdict["status"], "error");
+    assert_eq!(verdict["evidence"].as_array().unwrap().len(), 1, "{verdict}");
+
+    let prompt = world.job_file(&job, "prompt.md");
+    assert!(prompt.contains("You have 5 seconds."), "{prompt}");
+}
+
+#[test]
+fn an_agent_that_runs_out_of_time_with_nothing_readable_is_still_a_timeout() {
+    let mut world = World::new();
+    world.limit_checks(5);
+    world.serve(1, &[]);
+    for brief in ["late-silent", "late-half"] {
+        let job = world.submit("agent", brief);
+        let (code, out) = world.wait(&job);
+        assert_eq!(code, 2, "{brief}: {out}");
+        assert_eq!(out, "error: check timed out after 5 seconds, and the agent left no readable findings", "{brief}");
+        assert!(world.run(&["show", &job]).status.success());
+    }
+}
+
+#[test]
+fn an_agent_that_stops_unfinished_is_an_error_with_its_findings() {
+    let mut world = World::new();
+    world.serve(1, &[]);
+    let job = world.submit("agent", "unfinished");
+    let (code, out) = world.wait(&job);
+    assert_eq!(code, 2, "{out}");
+    assert!(out.starts_with("error: the agent stopped before it finished"), "{out}");
+    assert!(out.contains("searched for tea") && out.contains("not checked: the basket"), "{out}");
+    assert_eq!(world.status_json()["needs_you"].as_array().unwrap().len(), 0);
+}
+
+#[test]
+fn a_report_from_a_run_the_server_stopped_is_not_the_next_runs() {
+    let mut world = World::new();
+    world.serve(1, &[]);
+    let job = world.submit("agent", "interrupted");
+    until_file(&world.home.join("jobs").join(&job).join("evidence/final.png"));
+    world.stop_server();
+    world.serve(1, &[]);
+    let (code, out) = world.wait(&job);
+    assert_eq!(code, 2, "{out}");
+    assert!(out.contains("no readable verdict"), "{out}");
+}
+
+#[test]
+fn a_command_that_runs_out_of_time_is_an_error() {
+    let mut world = World::new();
+    world.limit_checks(1);
+    world.serve(1, &[]);
+    let job = world.submit("sleeper", "");
+    assert_eq!(world.wait(&job), (2, "error: check timed out".to_string()));
+}
+
+#[test]
 fn the_checker_receives_the_request_brief_notes_setup_and_diff() {
     let mut world = World::new();
     world.serve(1, &[]);
@@ -930,6 +1030,7 @@ fn the_checker_receives_the_request_brief_notes_setup_and_diff() {
         "throwaway@example.test",
         "diff.patch",
         "independent verifier",
+        "You have 30 minutes.",
     ] {
         assert!(prompt.contains(expected), "missing {expected}:\n{prompt}");
     }

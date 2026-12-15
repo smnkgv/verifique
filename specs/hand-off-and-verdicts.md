@@ -66,7 +66,9 @@ need no second check.
 
 ### Waiting
 
-14. `verifique wait <job>` blocks until the job ends, then prints its result and summary.
+14. `verifique wait <job>` blocks until the job ends, then prints its result and summary. For an
+    agent check that ran out of time or stopped unfinished, it also prints the steps the agent took,
+    what it saw and what it had not checked, so that what it had settled still reaches the submitter.
 15. When no queue is running, `wait` says so once and keeps waiting.
 
 ### Verdicts belong to content

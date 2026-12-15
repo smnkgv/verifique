@@ -76,7 +76,9 @@ How a check reports:
 -   `verdict: file` means it writes `{"verdict": "passed" | "failed" | "blocked", "summary": "…"}` to
     `$VERIFIQUE_RESULT`. A crash, or no readable file, is an error and never a pass.
 -   `type: agent` also needs `steps`, `saw` and at least one file in `$VERIFIQUE_EVIDENCE` before a pass
-    counts.
+    counts. Its prompt gives it the check's time limit and has it keep the file up to date as it works.
+    If its time runs out, the check is an error, and `wait` and `show` print what it had found and
+    what was left.
 
 Something the machine has a fixed number of, such as a phone plugged into it, goes in `needs` and is
 declared on the machine with `--resource phone=1`. A device each slot makes for itself, such as a

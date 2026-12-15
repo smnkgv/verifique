@@ -20,6 +20,7 @@ use crate::store::{Job, Rebuild, Store};
 /// What a verifier reports. Only an agent has to fill in more than the verdict.
 #[derive(Debug, Default, Deserialize, Serialize)]
 pub struct Report {
+    #[serde(default)]
     pub verdict: String,
     #[serde(default)]
     pub summary: String,
@@ -85,13 +86,15 @@ fn evidence_files(dir: &Path) -> Vec<String> {
     found
 }
 
+/// Nothing when the file is missing or only half written.
+fn read_report(path: &Path) -> Option<Report> {
+    serde_json::from_str(&fs::read_to_string(path).ok()?).ok()
+}
+
 // A check that reports through a file may only pass by writing a well-formed verdict: a verifier
 // that crashes or stops early must never read as success.
-fn read_report(path: &Path) -> Result<Report, Halt> {
-    let Ok(raw) = fs::read_to_string(path) else {
-        return failed("check left no readable verdict file");
-    };
-    let Ok(report) = serde_json::from_str::<Report>(&raw) else {
+fn require_verdict(report: Option<Report>) -> Result<Report, Halt> {
+    let Some(report) = report.filter(|report| !report.verdict.is_empty()) else {
         return failed("check left no readable verdict file");
     };
     if !["passed", "failed", "blocked"].contains(&report.verdict.as_str()) {
@@ -115,6 +118,29 @@ fn require_proof(report: &Report, evidence: &[String]) -> Result<(), Halt> {
         return failed(format!("a pass needs proof, and this one has no {}", missing.join(" or ")));
     }
     Ok(())
+}
+
+/// How a check ended, what it reported and the evidence it left.
+type Checked = (String, String, Option<Report>, Vec<String>);
+
+const LEFT_UNSAID: &str = "the report does not say, so count anything it does not mention as not checked";
+
+/// The end of an agent check that never reached its verdict. Whatever the report claims, this is an
+/// error, and what the agent had settled by then goes with it.
+fn cut_short(why: &str, mut report: Option<Report>, evidence: Vec<String>) -> Checked {
+    let summary = match &mut report {
+        None => format!("{why}, and the agent left no readable findings"),
+        Some(report) => {
+            if report.not_checked.trim().is_empty() {
+                report.not_checked = LEFT_UNSAID.to_string();
+            }
+            match report.summary.trim() {
+                "" => why.to_string(),
+                found => format!("{why}. Findings until then: {found}"),
+            }
+        }
+    };
+    ("error".to_string(), summary, report, evidence)
 }
 
 struct Run<'a> {
@@ -256,7 +282,7 @@ impl Run<'_> {
         Ok(env)
     }
 
-    fn check(&mut self, instances: &[Instance], setup: &str) -> Result<(String, String, Option<Report>, Vec<String>), Halt> {
+    fn check(&mut self, instances: &[Instance], setup: &str) -> Result<Checked, Halt> {
         let plan = &self.job.plan;
         let check = &plan.check;
         let result_file = self.dir.join("result.json");
@@ -265,6 +291,8 @@ impl Run<'_> {
         let values = &instances[0].values;
 
         let command = if is_agent {
+            // A run the server stopped halfway leaves its report behind, and this one starts over.
+            let _ = fs::remove_file(&result_file);
             let prompt = checker::prompt(&checker::Inputs {
                 job: self.job,
                 values,
@@ -285,6 +313,10 @@ impl Run<'_> {
 
         let code = match ended {
             Ended::Exited(code) => code,
+            _ if is_agent => {
+                let why = format!("check timed out after {}", checker::limit(timeout));
+                return Ok(cut_short(&why, read_report(&result_file), evidence_files(&evidence_dir)));
+            }
             _ => return failed("check timed out"),
         };
         let evidence = evidence_files(&evidence_dir);
@@ -292,7 +324,11 @@ impl Run<'_> {
             if code != 0 {
                 return failed(format!("check exited with {code}"));
             }
-            let report = read_report(&result_file)?;
+            let report = read_report(&result_file);
+            if is_agent && report.as_ref().is_some_and(|report| report.verdict == checker::UNFINISHED) {
+                return Ok(cut_short("the agent stopped before it finished the check", report, evidence));
+            }
+            let report = require_verdict(report)?;
             if is_agent && report.verdict == "passed" {
                 require_proof(&report, &evidence)?;
             }
@@ -485,4 +521,18 @@ pub fn run(job: &Job, slot_index: usize, slots: &[u32], stop: &AtomicBool) -> Re
             evidence: Vec::new(),
         }),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_check_cut_short_says_so_when_its_report_names_nothing_left() {
+        let report = Report { verdict: "passed".into(), summary: "all good".into(), ..Report::default() };
+        let (status, summary, report, _) = cut_short("check timed out after 30 minutes", Some(report), Vec::new());
+        assert_eq!(status, "error");
+        assert_eq!(summary, "check timed out after 30 minutes. Findings until then: all good");
+        assert_eq!(report.unwrap().not_checked, LEFT_UNSAID);
+    }
 }
