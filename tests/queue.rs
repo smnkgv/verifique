@@ -82,6 +82,11 @@ curl -fsS "http://127.0.0.1:$VERIFIQUE_PORT_WEB/" > /dev/null || exit 9
 code=0
 case "$(cat "$VERIFIQUE_BRIEF")" in
   slow) sleep 1; echo '{"verdict":"passed","summary":"slow"}' > "$VERIFIQUE_RESULT" ;;
+  together)
+    # Waits for a second job to start, so two overlap however long a busy machine takes to start them.
+    for _ in $(seq 120); do [ "$(grep -c '^start' "$LOG")" -lt 2 ] || break; sleep 0.5; done
+    sleep 1
+    echo '{"verdict":"passed","summary":"together"}' > "$VERIFIQUE_RESULT" ;;
   pass) echo '{"verdict":"passed","summary":"looks right"}' > "$VERIFIQUE_RESULT" ;;
   fail) echo '{"verdict":"failed","summary":"button missing"}' > "$VERIFIQUE_RESULT" ;;
   blocked) echo '{"verdict":"blocked","summary":"cannot reach it"}' > "$VERIFIQUE_RESULT" ;;
@@ -560,13 +565,13 @@ fn never_more_jobs_run_at_once_than_there_are_slots() {
     let mut world = World::new();
     world.serve(2, &[]);
     let jobs = detached(&world.repo, || {
-        (0..5).map(|_| world.submit("manual", "slow")).collect::<Vec<_>>()
+        (0..5).map(|_| world.submit("manual", "together")).collect::<Vec<_>>()
     });
     for job in &jobs {
         assert_eq!(world.wait(job).0, 0);
     }
     assert_eq!(world.events().len(), 10);
-    assert_eq!(world.peak_concurrency(), 2);
+    assert_eq!(world.peak_concurrency(), 2, "{:?}", world.events());
 }
 
 #[test]
@@ -580,12 +585,12 @@ fn the_slot_count_changes_while_the_server_runs() {
     assert!(world.run(&["slots", "2"]).status.success());
     assert!(!world.run(&["slots", "0"]).status.success());
     let jobs = detached(&world.repo, || {
-        (0..4).map(|_| world.submit("manual", "slow")).collect::<Vec<_>>()
+        (0..4).map(|_| world.submit("manual", "together")).collect::<Vec<_>>()
     });
     for job in &jobs {
         assert_eq!(world.wait(job).0, 0);
     }
-    assert_eq!(world.peak_concurrency(), 2);
+    assert_eq!(world.peak_concurrency(), 2, "{:?}", world.events());
     assert_eq!(world.status_json()["slots"], 2);
 }
 
