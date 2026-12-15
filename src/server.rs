@@ -65,10 +65,6 @@ pub fn is_paused(store: &Store) -> Result<bool> {
 }
 
 fn publish(job: &Job, finished: &Finished) -> Result<()> {
-    let path = paths::verdict_file(&job.tree, &job.check);
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
-    }
     let verdict = json!({
         "job": job.id,
         "repo": job.repo,
@@ -84,7 +80,13 @@ fn publish(job: &Job, finished: &Finished) -> Result<()> {
         "evidence": finished.evidence,
         "timings": finished.timings,
     });
-    fs::write(path, serde_json::to_vec_pretty(&verdict)?)?;
+    let verdict = serde_json::to_vec_pretty(&verdict)?;
+    for path in [paths::job_verdict_file(job.id), paths::verdict_file(&job.tree, &job.check)] {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::write(path, &verdict)?;
+    }
     Ok(())
 }
 

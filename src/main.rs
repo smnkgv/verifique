@@ -643,14 +643,17 @@ fn status(as_json: bool) -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-fn verdict_json(tree: &str, check: &str) -> Option<Value> {
-    let raw = fs::read_to_string(paths::verdict_file(tree, check)).ok()?;
-    serde_json::from_str(&raw).ok()
+fn read_verdict(path: &Path) -> Option<Value> {
+    serde_json::from_str(&fs::read_to_string(path).ok()?).ok()
 }
 
-/// What this job recorded, unless a later job on the same content has taken its place.
+/// What this job recorded. A job that ended before jobs kept a copy of their own has only the one for
+/// its content, which is gone once a later job on the same content takes its place.
 fn job_verdict(job: &Job) -> Option<Value> {
-    verdict_json(&job.tree, &job.check).filter(|verdict| verdict["job"] == json!(job.id))
+    [paths::job_verdict_file(job.id), paths::verdict_file(&job.tree, &job.check)]
+        .iter()
+        .filter_map(|path| read_verdict(path))
+        .find(|verdict| verdict["job"] == json!(job.id))
 }
 
 /// What an agent check did, saw and left out.
@@ -738,7 +741,7 @@ fn verdict(check: Option<String>, as_json: bool) -> Result<ExitCode> {
     let config = Config::load(&git::worktree_root(&cwd)?)?;
     let (check, _, _) = config.plan(check.as_deref())?;
     let tree = git::snapshot(&cwd)?.tree;
-    match verdict_json(&tree, &check) {
+    match read_verdict(&paths::verdict_file(&tree, &check)) {
         Some(found) => {
             let status = found["status"].as_str().unwrap_or("error").to_string();
             if as_json {

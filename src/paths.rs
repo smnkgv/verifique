@@ -33,6 +33,11 @@ pub fn verdict_file(tree: &str, check: &str) -> PathBuf {
     home().join("verdicts").join(format!("{tree}.{check}.json"))
 }
 
+/// The job's own copy of its verdict, because a later job on the same content overwrites the shared one.
+pub fn job_verdict_file(id: i64) -> PathBuf {
+    job_dir(id).join("verdict.json")
+}
+
 /// Each repository has its own directory of slot worktrees, recorded so `clean` can find its way
 /// back to the repository that owns them.
 pub fn repo_slots(repo: &str) -> PathBuf {
