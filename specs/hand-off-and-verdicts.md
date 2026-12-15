@@ -77,7 +77,8 @@ need no second check.
     worktree, committed or not, have the same verdict.
 17. `verifique verdict [--check <name>]` reports the verdict recorded for the content in the current
     working tree, committed or not, without queueing anything.
-18. A later result for the same content and check takes the place of the earlier one.
+18. A later result for the same content and check takes the place of the earlier one. The earlier job
+    still keeps its own report (see 21).
 19. Every submission runs its check, even when that content already has a verdict.
 20. The rules `verifique init` proposes tell agents to call work done only on a pass for its final
     content.
@@ -87,7 +88,8 @@ need no second check.
 21. `verifique show <job>` gives one job in full: its check, branch, content, summary, anything added
     after `--`, and for an agent check the steps it took, what it saw and what it did not check,
     with the folder holding its files and evidence. For an error, it also shows the last lines of
-    the log of whichever step ran last, because a one-line error rarely says why.
+    the log of whichever step ran last, because a one-line error rarely says why. A later job that
+    checks the same content changes none of this.
 22. `verifique list` shows recent jobs, and `verifique status` shows the whole queue (see
     [queue](queue.md)).
 23. Every command that reads state takes `--json`, for agents and for the panel.

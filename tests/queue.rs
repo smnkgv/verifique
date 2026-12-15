@@ -288,6 +288,10 @@ impl World {
         (out.status.code().unwrap(), String::from_utf8_lossy(&out.stdout).trim().to_string())
     }
 
+    fn shown(&self, job: &str) -> String {
+        String::from_utf8_lossy(&self.run(&["show", job]).stdout).into_owned()
+    }
+
     fn events(&self) -> Vec<(String, String, u128)> {
         let raw = fs::read_to_string(self.root.join("events.log")).unwrap_or_default();
         let mut events: Vec<_> = raw
@@ -991,6 +995,50 @@ fn an_agent_that_stops_unfinished_is_an_error_with_its_findings() {
     assert!(out.starts_with("error: the agent stopped before it finished"), "{out}");
     assert!(out.contains("searched for tea") && out.contains("not checked: the basket"), "{out}");
     assert_eq!(world.status_json()["needs_you"].as_array().unwrap().len(), 0);
+}
+
+#[test]
+fn a_job_keeps_its_own_report_when_a_later_one_checks_the_same_content() {
+    let mut world = World::new();
+    world.serve(1, &[]);
+    let first = world.submit("agent", "unfinished");
+    assert_eq!(world.wait(&first).0, 2);
+    let second = world.submit("agent", "proof");
+    assert_eq!(world.wait(&second).0, 0);
+
+    let shown = world.shown(&first);
+    assert!(shown.contains("searched for tea") && shown.contains("not checked: the basket"), "{shown}");
+    let (_, waited) = world.wait(&first);
+    assert!(waited.contains("searched for tea") && waited.contains("not checked: the basket"), "{waited}");
+    let json: serde_json::Value = serde_json::from_slice(&world.run(&["show", &first, "--json"]).stdout).unwrap();
+    assert_eq!(json["verdict"]["steps"][0], "searched for tea", "{json}");
+    let shown = world.shown(&second);
+    assert!(shown.contains("opened it") && shown.contains("saw: the page"), "{shown}");
+
+    // The content itself has only its latest result.
+    let latest = world.run(&["verdict", "--check", "agent", "--json"]);
+    assert_eq!(latest.status.code(), Some(0));
+    let latest: serde_json::Value = serde_json::from_slice(&latest.stdout).unwrap();
+    assert_eq!(latest["job"].to_string(), second);
+}
+
+#[test]
+fn a_job_from_before_jobs_kept_their_report_shows_what_its_content_has() {
+    let mut world = World::new();
+    world.serve(1, &[]);
+    let first = world.submit("agent", "unfinished");
+    assert_eq!(world.wait(&first).0, 2);
+    let second = world.submit("agent", "proof");
+    assert_eq!(world.wait(&second).0, 0);
+    for job in [&first, &second] {
+        fs::remove_file(world.home.join("jobs").join(job).join("verdict.json")).unwrap();
+    }
+
+    let shown = world.shown(&second);
+    assert!(shown.contains("opened it"), "{shown}");
+    // Never the later job's report as its own.
+    let shown = world.shown(&first);
+    assert!(!shown.contains("opened it"), "{shown}");
 }
 
 #[test]
