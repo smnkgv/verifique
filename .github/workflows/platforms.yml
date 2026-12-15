@@ -102,7 +102,7 @@ jobs:
                   case "$RUNNER_OS" in
                   Linux) curl -fsSL "$base-linux-x64.tgz" | tar -xz -C "$RUNNER_TEMP" && dir="$RUNNER_TEMP/mongosh-$MONGOSH-linux-x64/bin" ;;
                   macOS) curl -fsSLo m.zip "$base-darwin-arm64.zip" && unzip -q m.zip -d "$RUNNER_TEMP" && dir="$RUNNER_TEMP/mongosh-$MONGOSH-darwin-arm64/bin" ;;
-                  Windows) curl -fsSLo m.zip "$base-win32-x64.zip" && unzip -q m.zip -d "$RUNNER_TEMP" && dir="$RUNNER_TEMP/mongosh-$MONGOSH-win32-x64/bin" ;;
+                  Windows) curl -fsSLo m.zip "$base-win32-x64.zip" && 7z x m.zip -o"$RUNNER_TEMP" >/dev/null && dir="$RUNNER_TEMP/mongosh-$MONGOSH-win32-x64/bin" ;;
                   esac
                   rm -f m.zip
                   echo "$dir" >> "$GITHUB_PATH"
@@ -199,7 +199,7 @@ jobs:
                   case "$RUNNER_OS" in
                   macOS) gh release download -R "$GITHUB_REPOSITORY" -p "verifique-macos-$arch.tar.gz" && tar xzf verifique-*.tar.gz ;;
                   Linux) gh release download -R "$GITHUB_REPOSITORY" -p "verifique-linux-$arch.tar.gz" && tar xzf verifique-*.tar.gz ;;
-                  Windows) gh release download -R "$GITHUB_REPOSITORY" -p "verifique-windows-$arch.zip" && unzip -q verifique-*.zip ;;
+                  Windows) gh release download -R "$GITHUB_REPOSITORY" -p "verifique-windows-$arch.zip" && 7z x verifique-*.zip >/dev/null ;;
                   esac
                   if [ "$RUNNER_OS" = Windows ]; then cygpath -w "$PWD"; else pwd; fi >> "$GITHUB_PATH"
             - name: Start
