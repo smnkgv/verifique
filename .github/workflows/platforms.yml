@@ -46,6 +46,8 @@ jobs:
                   # MongoDB 8 refuses Linux kernels 6.19 to 7.0.13 (SERVER-121912), which the runners have.
                   docker run -d --name mongo -p 27017:27017 mongo:9
                   # The server as a package, since one test starts a redis-server of its own.
+                  # The runner's own list can name packages Ubuntu has replaced since.
+                  sudo apt-get update -qq
                   sudo apt-get install -y -qq redis-server postgresql-client
                   sudo systemctl start redis-server
                   until pg_isready -q -h 127.0.0.1; do sleep 1; done
@@ -100,7 +102,7 @@ jobs:
                   case "$RUNNER_OS" in
                   Linux) curl -fsSL "$base-linux-x64.tgz" | tar -xz -C "$RUNNER_TEMP" && dir="$RUNNER_TEMP/mongosh-$MONGOSH-linux-x64/bin" ;;
                   macOS) curl -fsSLo m.zip "$base-darwin-arm64.zip" && unzip -q m.zip -d "$RUNNER_TEMP" && dir="$RUNNER_TEMP/mongosh-$MONGOSH-darwin-arm64/bin" ;;
-                  Windows) curl -fsSLo m.zip "$base-win32-x64.zip" && unzip -q m.zip -d "$RUNNER_TEMP" && dir="$RUNNER_TEMP/mongosh-$MONGOSH-win32-x64/bin" ;;
+                  Windows) curl -fsSLo m.zip "$base-win32-x64.zip" && 7z x m.zip -o"$RUNNER_TEMP" >/dev/null && dir="$RUNNER_TEMP/mongosh-$MONGOSH-win32-x64/bin" ;;
                   esac
                   rm -f m.zip
                   echo "$dir" >> "$GITHUB_PATH"
@@ -197,7 +199,7 @@ jobs:
                   case "$RUNNER_OS" in
                   macOS) gh release download -R "$GITHUB_REPOSITORY" -p "verifique-macos-$arch.tar.gz" && tar xzf verifique-*.tar.gz ;;
                   Linux) gh release download -R "$GITHUB_REPOSITORY" -p "verifique-linux-$arch.tar.gz" && tar xzf verifique-*.tar.gz ;;
-                  Windows) gh release download -R "$GITHUB_REPOSITORY" -p "verifique-windows-$arch.zip" && unzip -q verifique-*.zip ;;
+                  Windows) gh release download -R "$GITHUB_REPOSITORY" -p "verifique-windows-$arch.zip" && 7z x verifique-*.zip >/dev/null ;;
                   esac
                   if [ "$RUNNER_OS" = Windows ]; then cygpath -w "$PWD"; else pwd; fi >> "$GITHUB_PATH"
             - name: Start
