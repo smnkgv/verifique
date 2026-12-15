@@ -541,7 +541,11 @@ fn wait(id: i64) -> Result<ExitCode> {
     loop {
         let job = store.get(id)?.ok_or_else(|| anyhow!("no job {id}"))?;
         if TERMINAL.contains(&job.status.as_str()) {
-            println!("{}: {}", job.status, job.summary.unwrap_or_default());
+            println!("{}: {}", job.status, job.summary.as_deref().unwrap_or_default());
+            // A verdict's summary is enough to act on. A check cut short leaves only its findings.
+            if job.status == "error" {
+                print_findings(&job);
+            }
             return Ok(ExitCode::from(exit_code(&job.status)));
         }
         if !warned && !server::is_running(&store)? {
@@ -644,12 +648,32 @@ fn verdict_json(tree: &str, check: &str) -> Option<Value> {
     serde_json::from_str(&raw).ok()
 }
 
+/// What this job recorded, unless a later job on the same content has taken its place.
+fn job_verdict(job: &Job) -> Option<Value> {
+    verdict_json(&job.tree, &job.check).filter(|verdict| verdict["job"] == json!(job.id))
+}
+
+/// What an agent check did, saw and left out.
+fn print_findings(job: &Job) {
+    let Some(verdict) = job_verdict(job) else { return };
+    if let Some(steps) = verdict["steps"].as_array().filter(|steps| !steps.is_empty()) {
+        println!("\nsteps");
+        for step in steps {
+            println!("  - {}", step.as_str().unwrap_or_default());
+        }
+    }
+    for (label, field) in [("saw", "saw"), ("not checked", "not_checked")] {
+        if let Some(value) = verdict[field].as_str().filter(|value| !value.is_empty()) {
+            println!("\n{label}: {value}");
+        }
+    }
+}
+
 fn show(id: i64, as_json: bool) -> Result<ExitCode> {
     let job = Store::open()?.get(id)?.ok_or_else(|| anyhow!("no job {id}"))?;
-    let verdict = verdict_json(&job.tree, &job.check).filter(|v| v["job"] == json!(id));
     let dir = paths::job_dir(id);
     if as_json {
-        let out = json!({ "job": job, "args": job.plan.args, "verdict": verdict, "dir": dir });
+        let out = json!({ "job": job, "args": job.plan.args, "verdict": job_verdict(&job), "dir": dir });
         println!("{}", serde_json::to_string_pretty(&out)?);
         return Ok(ExitCode::SUCCESS);
     }
@@ -663,19 +687,7 @@ fn show(id: i64, as_json: bool) -> Result<ExitCode> {
     if let Some(summary) = &job.summary {
         println!("\n{summary}");
     }
-    if let Some(verdict) = &verdict {
-        if let Some(steps) = verdict["steps"].as_array().filter(|steps| !steps.is_empty()) {
-            println!("\nsteps");
-            for step in steps {
-                println!("  - {}", step.as_str().unwrap_or_default());
-            }
-        }
-        for (label, field) in [("saw", "saw"), ("not checked", "not_checked")] {
-            if let Some(value) = verdict[field].as_str().filter(|value| !value.is_empty()) {
-                println!("\n{label}: {value}");
-            }
-        }
-    }
+    print_findings(&job);
     if job.status == "error" {
         print_log_tail(&dir);
     }

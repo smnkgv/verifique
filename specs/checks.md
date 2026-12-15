@@ -53,9 +53,9 @@ verifique sends the branch to a person.
 
 8. `agent: claude` uses verifique's own preset for Claude Code. `agent: { command: "…" }` runs any
    other agent, which reads its prompt from `$VERIFIQUE_PROMPT`. No other preset exists.
-9. The checker is told: verifique's fixed instructions, the addresses of the stack running only for
-   it, the project's `notes`, what `setup` printed, the request word for word, the brief, and where
-   the diff is.
+9. The checker is told: verifique's fixed instructions, how long it has and the time at which it
+   will be stopped, the addresses of the stack running only for it, the project's `notes`, what
+   `setup` printed, the request word for word, the brief, and where the diff is.
 10. The instructions it is given, in substance:
     -   The request is what counts. When the brief, the diff and the request disagree, the request
         wins, and anything it asked for that is missing is a failure.
@@ -72,12 +72,21 @@ verifique sends the branch to a person.
     -   When a tool is refused or a state cannot be reached, report blocked. Never work around it and
         never guess.
     -   Anything `setup` did must be named in the report as not done through the product itself.
+    -   Start with what the request depends on most, and keep time back for the verdict. Too little
+        time for everything is no reason to stop early: settle what can be settled. When time is
+        nearly up, report failed if something has failed, and otherwise leave the report unfinished:
+        never passed, and not blocked, for what there was no time for.
 11. The checker saves at least one screenshot to `$VERIFIQUE_EVIDENCE` and writes its report to
-    `$VERIFIQUE_RESULT`: `verdict`, `summary`, `steps`, `saw` and `not_checked`.
+    `$VERIFIQUE_RESULT`: `verdict`, `summary`, `steps`, `saw` and `not_checked`. It writes the report
+    before it starts, with the verdict `unfinished` and everything it has to check under
+    `not_checked`, and again each time it settles something, so that whatever stops it, the report
+    says what it had found and what was left.
 12. A pass counts only with proof: at least one step, a description of what it saw, and at least one
     evidence file. A pass without them is an error.
 13. A checker that exits non-zero, leaves no readable report or gives any other verdict ends in an
-    error.
+    error. When its time runs out, or it stops with its report still `unfinished`, the error carries
+    what the report says it had found and what it had not reached (see
+    [the hand-off](hand-off-and-verdicts.md)).
 14. The checker gets a browser and its own job folder, plus the project's `tools`, on top of the
     user's own agent settings, with no permission bypass (see [safety](safety.md)). `model` picks the
     model it runs on.
@@ -99,7 +108,7 @@ verifique sends the branch to a person.
 18. Every step has a time limit: 30 minutes to prepare, 10 to seed, 10 for the apps to become ready,
     5 for setup and 30 for the check. A project changes them under `timeouts` with `prepareSec`,
     `seedSec`, `readySec`, `setupSec` and `runSec`. A step that runs out of time ends the job in an
-    error naming it.
+    error naming it. That holds for an agent check whatever its report says by then, even a pass.
 
 ### Verdicts and errors
 

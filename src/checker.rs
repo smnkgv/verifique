@@ -5,6 +5,7 @@ use anyhow::Result;
 use serde_json::json;
 
 use crate::config::{Agent, Check, Values};
+use crate::server::now;
 use crate::store::Job;
 
 const INSTRUCTIONS: &str = r#"You are an independent verifier. You did not write this work, so judge only what you can see for
@@ -25,19 +26,57 @@ Rules:
 - If a tool is refused or a state cannot be reached, report "blocked". Never work around it, and
   never guess. A "passed" you could not actually check is the worst outcome here."#;
 
+/// The verdict in a report the checker is still working on, which never counts as a pass.
+pub const UNFINISHED: &str = "unfinished";
+
+/// How long a check may run, in words.
+pub fn limit(seconds: u64) -> String {
+    let count = |n: u64, unit: &str| format!("{n} {unit}{}", if n == 1 { "" } else { "s" });
+    match (seconds / 60, seconds % 60) {
+        (0, seconds) => count(seconds, "second"),
+        (minutes, 0) => count(minutes, "minute"),
+        (minutes, seconds) => format!("{} {}", count(minutes, "minute"), count(seconds, "second")),
+    }
+}
+
+/// An agent has no sense of how long it has been working, so it also gets a time to hold a clock to.
+fn time_limit(seconds: u64, now: u64) -> String {
+    let end = now + seconds;
+    format!(
+        "You have {}. At {:02}:{:02}:{:02} UTC you are stopped, finished or not, and a check stopped that \
+         way never passes. Look at a clock as you go, start with what the request depends on most, and \
+         leave time to give your verdict.",
+        limit(seconds),
+        end / 3600 % 24,
+        end / 60 % 60,
+        end % 60,
+    )
+}
+
 fn report_format(result: &Path, evidence: &Path) -> String {
     format!(
-        r#"When you are done:
-1. Save at least one screenshot of the final state to {evidence}.
-2. Write your report to {result} as JSON with exactly these fields:
+        r#"Your report is {result}, as JSON with exactly these fields:
 
 {{
-  "verdict": "passed" | "failed" | "blocked",
+  "verdict": "{UNFINISHED}" | "passed" | "failed" | "blocked",
   "summary": "one or two sentences a person can act on",
   "steps": ["each thing you did, in order"],
   "saw": "what you actually observed, specifically",
   "not_checked": "anything relevant you did not check, or an empty string"
 }}
+
+Keep it up to date as you work, because if you are stopped it is all that is left of what you found:
+1. Before you check anything, write it with the verdict "{UNFINISHED}" and everything you have to check
+   in "not_checked".
+2. Each time you settle something, write it again: what you did in "steps", what you found in "saw",
+   and only what is left in "not_checked". The verdict stays "{UNFINISHED}".
+3. When you are done, save at least one screenshot of the final state to {evidence}, then write the
+   report a last time with your verdict.
+
+Too little time for everything is no reason to stop early: go on settling what you can, one thing at a
+time, because each one counts. Stop only when time is nearly up. Then report "failed" if something has
+failed, and otherwise leave the verdict "{UNFINISHED}": never "passed", and not "blocked", for what you
+had no time for.
 
 A pass with no steps, no observation or no evidence file is rejected."#,
         evidence = evidence.display(),
@@ -56,7 +95,7 @@ pub struct Inputs<'a> {
 
 pub fn prompt(input: &Inputs) -> String {
     let check = &input.job.plan.check;
-    let mut sections = vec![INSTRUCTIONS.to_string()];
+    let mut sections = vec![INSTRUCTIONS.to_string(), time_limit(input.job.plan.timeouts.run_sec, now())];
     if !input.values.ports.is_empty() {
         let ports: Vec<String> = input
             .values
@@ -152,6 +191,16 @@ mod tests {
         command(&check, true, &dir, &dir).unwrap();
         assert!(!fs::read_to_string(dir.join("mcp.json")).unwrap().contains("--headless"));
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_time_limit_is_said_in_words_and_as_a_time_to_stop() {
+        assert_eq!(limit(1800), "30 minutes");
+        assert_eq!(limit(5430), "90 minutes 30 seconds");
+        assert_eq!(limit(1), "1 second");
+        // 23:50:00, so this one ends the next day.
+        let said = time_limit(1800, 86_400 * 20_000 + 85_800);
+        assert!(said.contains("30 minutes") && said.contains("00:20:00 UTC"), "{said}");
     }
 
     #[test]
